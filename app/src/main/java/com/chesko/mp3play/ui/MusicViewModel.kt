@@ -72,6 +72,9 @@ class MusicViewModel(
     private val _lastPlayedSong = mutableStateOf<Song?>(null)
     val lastPlayedSong: State<Song?> = _lastPlayedSong
 
+    private val _recentlyPlayedSongs = MutableStateFlow<List<Song>>(emptyList())
+    val recentlyPlayedSongs = _recentlyPlayedSongs.asStateFlow()
+
     private val _isPlaying = mutableStateOf(false)
     val isPlaying: State<Boolean> = _isPlaying
 
@@ -199,9 +202,12 @@ class MusicViewModel(
     }
 
     fun searchYoutube(query: String) {
+        if (query.isBlank()) return
         viewModelScope.launch {
             _isSearchingYoutube.value = true
-            _youtubeDisplayLimit.value = 10
+            _youtubeDisplayLimit.value = 20
+            _youtubeSearchResults.value = emptyList() // Clear previous results immediately
+            
             val results = youtubeRepository.searchYoutube(query)
             allYoutubeResults = results
             _youtubeSearchResults.value = results.take(_youtubeDisplayLimit.value)
@@ -211,7 +217,7 @@ class MusicViewModel(
 
     fun loadMoreYoutube() {
         if (_youtubeDisplayLimit.value < allYoutubeResults.size) {
-            _youtubeDisplayLimit.value += 10
+            _youtubeDisplayLimit.value += 20
             _youtubeSearchResults.value = allYoutubeResults.take(_youtubeDisplayLimit.value)
         }
     }
@@ -340,6 +346,12 @@ class MusicViewModel(
                 song.copy(isFavorite = favoriteIds.contains(song.id))
             }
             _songs.value = mappedSongs
+            
+            val recentIds = settingsRepository.getRecentlyPlayedIds()
+            _recentlyPlayedSongs.value = recentIds.mapNotNull { id -> 
+                mappedSongs.find { it.id == id } 
+            }
+            
             updatePlayerPlaylist()
         }
     }
@@ -422,6 +434,7 @@ class MusicViewModel(
                     
                     if (song != null) {
                         _currentSong.value = song
+                        addToRecentlyPlayed(song)
                     }
 
                     if (song != null && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
@@ -474,6 +487,7 @@ class MusicViewModel(
         _lyrics.value = null
         _lastPlayedSong.value = song
         _currentSong.value = song
+        addToRecentlyPlayed(song)
 
         val downloadedUri = getDownloadedSongUri(song)
         if (downloadedUri != null) {
@@ -526,6 +540,16 @@ class MusicViewModel(
         } else {
             executePlay(song)
         }
+    }
+
+    private fun addToRecentlyPlayed(song: Song) {
+        if (song.id == -1L) return // Don't add temporary/online songs without ID
+        
+        settingsRepository.addRecentlyPlayedId(song.id)
+        val currentRecent = _recentlyPlayedSongs.value.toMutableList()
+        currentRecent.removeAll { it.id == song.id }
+        currentRecent.add(0, song)
+        _recentlyPlayedSongs.value = currentRecent.take(20)
     }
 
     private fun executePlay(song: Song) {

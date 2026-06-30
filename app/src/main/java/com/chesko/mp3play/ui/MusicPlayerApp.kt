@@ -287,18 +287,22 @@ fun MusicPlayerApp(
                                 }
                             }
                         )
-                        Screen.Library -> LibraryScreen(
-                            songs = songs,
-                            currentSongId = currentSong?.id,
-                            onSongClick = { 
-                                viewModel.playSong(it)
-                                showPlayerFull = true
-                            },
-                            profileImageUri = currentPhotoUri.value,
-                            onProfileClick = { currentScreen = Screen.Profile },
-                            onSearchClick = { currentScreen = Screen.YoutubeSearch },
-                            onOpenSettings = { currentScreen = Screen.Settings }
-                        )
+                        Screen.Library -> {
+                            val recentlyPlayed by viewModel.recentlyPlayedSongs.collectAsState()
+                            LibraryScreen(
+                                songs = songs,
+                                recentlyPlayed = recentlyPlayed,
+                                currentSongId = currentSong?.id,
+                                onSongClick = { 
+                                    viewModel.playSong(it)
+                                    showPlayerFull = true
+                                },
+                                profileImageUri = currentPhotoUri.value,
+                                onProfileClick = { currentScreen = Screen.Profile },
+                                onSearchClick = { currentScreen = Screen.YoutubeSearch },
+                                onOpenSettings = { currentScreen = Screen.Settings }
+                            )
+                        }
                         Screen.Profile -> ProfileScreen(
                             songs = songs.filter { it.isFavorite },
                             userName = viewModel.userName.value,
@@ -919,6 +923,7 @@ fun AnimatedSongItem(song: Song, index: Int, isCurrent: Boolean, showMenu: Boole
 @Composable
 fun LibraryScreen(
     songs: List<Song>,
+    recentlyPlayed: List<Song>,
     currentSongId: Long?,
     onSongClick: (Song) -> Unit,
     profileImageUri: String?,
@@ -926,8 +931,18 @@ fun LibraryScreen(
     onSearchClick: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val recentlyPlayed = remember(songs) { songs.take(10) }
-    val discoverArtists = remember(songs) { songs.shuffled().take(10) }
+    var selectedFilter by remember { mutableStateOf<String?>(null) }
+    
+    val filteredSongs = remember(songs, recentlyPlayed, selectedFilter) {
+        when (selectedFilter) {
+            "Playlists" -> songs.filter { it.isFavorite } 
+            "Artists" -> songs.sortedBy { it.artist }
+            "Albums" -> songs.sortedBy { it.albumId }
+            "Downloads" -> songs
+            "Recently Played" -> recentlyPlayed
+            else -> songs
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -948,54 +963,79 @@ fun LibraryScreen(
 
         item {
             Spacer(modifier = Modifier.height(24.dp))
-            LibraryActionGrid()
+            LibraryActionGrid(
+                selectedFilter = selectedFilter,
+                onActionClick = { 
+                    selectedFilter = if (selectedFilter == it) null else it 
+                }
+            )
         }
 
-        item {
-            Spacer(modifier = Modifier.height(32.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Recently Played",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "See all",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
-                    modifier = Modifier.clickable { }
+        if (selectedFilter != null) {
+            item {
+                Spacer(modifier = Modifier.height(32.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = selectedFilter!!,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    IconButton(onClick = { selectedFilter = null }) {
+                        Icon(Icons.Rounded.Close, null, tint = MaterialTheme.colorScheme.onBackground)
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+            
+            items(filteredSongs) { song ->
+                TrendingSongItem(
+                    song = song,
+                    isCurrent = song.id == currentSongId,
+                    onClick = { onSongClick(song) }
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
+        } else {
+            item {
+                Spacer(modifier = Modifier.height(32.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Recently Played",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "See all",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                        modifier = Modifier.clickable { 
+                            selectedFilter = "Recently Played"
+                        }
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
-        items(recentlyPlayed) { song ->
-            TrendingSongItem(
-                song = song,
-                isCurrent = song.id == currentSongId,
-                onClick = { onSongClick(song) }
-            )
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(32.dp))
-            Text(
-                text = "Discover More",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(horizontal = 24.dp),
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            ArtistRow(discoverArtists)
+            items(recentlyPlayed) { song ->
+                TrendingSongItem(
+                    song = song,
+                    isCurrent = song.id == currentSongId,
+                    onClick = { onSongClick(song) }
+                )
+            }
         }
     }
-
 }
 
 @Composable
@@ -1048,7 +1088,10 @@ fun LikedSongsHeader(count: Int) {
 }
 
 @Composable
-fun LibraryActionGrid() {
+fun LibraryActionGrid(
+    selectedFilter: String?,
+    onActionClick: (String) -> Unit
+) {
     val actions = listOf(
         Triple("Playlists", Icons.Rounded.LibraryMusic, Color(0xFF3B82F6)),
         Triple("Artists", Icons.Rounded.Person, Color(0xFFFBBF24)),
@@ -1067,9 +1110,19 @@ fun LibraryActionGrid() {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LibraryActionCard(actions[i], Modifier.weight(1f))
+                LibraryActionCard(
+                    data = actions[i],
+                    isSelected = selectedFilter == actions[i].first,
+                    onClick = { onActionClick(actions[i].first) },
+                    modifier = Modifier.weight(1f)
+                )
                 if (i + 1 < actions.size) {
-                    LibraryActionCard(actions[i + 1], Modifier.weight(1f))
+                    LibraryActionCard(
+                        data = actions[i+1],
+                        isSelected = selectedFilter == actions[i+1].first,
+                        onClick = { onActionClick(actions[i+1].first) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -1077,12 +1130,22 @@ fun LibraryActionGrid() {
 }
 
 @Composable
-fun LibraryActionCard(data: Triple<String, ImageVector, Color>, modifier: Modifier = Modifier) {
+fun LibraryActionCard(
+    data: Triple<String, ImageVector, Color>,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Surface(
-        modifier = modifier.height(80.dp),
+        modifier = modifier
+            .height(80.dp)
+            .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+        color = if (isSelected) data.third.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isSelected) data.third else MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+        )
     ) {
         Row(
             modifier = Modifier
@@ -1103,11 +1166,10 @@ fun LibraryActionCard(data: Triple<String, ImageVector, Color>, modifier: Modifi
             Text(
                 text = data.first,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isSelected) data.third else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
-
 }
 
 @Composable

@@ -66,4 +66,18 @@ class SettingsRepository(context: Context) {
 
     fun getCustomLyrics(songId: Long): String? = prefs.getString("lyrics_$songId", null)
     fun setCustomLyrics(songId: Long, lyrics: String) = prefs.edit().putString("lyrics_$songId", lyrics).apply()
+
+    fun getRecentlyPlayedIds(): List<Long> {
+        val idsString = prefs.getString("recently_played_ids", "") ?: ""
+        if (idsString.isEmpty()) return emptyList()
+        return idsString.split(",").mapNotNull { it.toLongOrNull() }
+    }
+
+    fun addRecentlyPlayedId(songId: Long) {
+        val currentIds = getRecentlyPlayedIds().toMutableList()
+        currentIds.remove(songId)
+        currentIds.add(0, songId)
+        val limitedIds = currentIds.take(100)
+        prefs.edit().putString("recently_played_ids", limitedIds.joinToString(",")).apply()
+    }
 }
