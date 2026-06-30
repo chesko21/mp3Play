@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Modern Gradient Circle -->
+    <path android:pathData="M54,54m-44,0a44,44 0,1 1,88 0a44,44 0,1 1,-88 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="44"
+                android:type="radial">
+                <item android:color="#9D50BB" android:offset="0.0" />
+                <item android:color="#6E48AA" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Stylized Music Note (Resized to fit safe area) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,38v22.55c-1.59,-0.84 -3.27,-1.55 -5,-1.55 -4.21,0 -7,2.79 -7,6s2.79,6 7,6 7,-2.79 7,-6V45h8V38h-13z" />
+
+    <!-- Glass Glow Effect -->
+    <path android:pathData="M54,14a40,40 0,0 0,-40 40a40,40 0,0 0,0.1 3c1.5,-18 16,-32 34.9,-32c16,0 30.5,10.5 34.5,25.5c2.5,-3 3.5,-6.5 3.5,-10.5a40,40 0,0 0,-33 -36z"
+        android:fillColor="#22FFFFFF" />
+
+</vector>
