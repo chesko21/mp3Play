@@ -154,13 +154,15 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "Audio Engine",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.5.sp
                     )
                     Text(
                         "Professional sound control",
                         style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                     )
                 }
@@ -175,8 +177,8 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(if (eqEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
                             contentAlignment = Alignment.Center
                         ) {
@@ -184,16 +186,22 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
                                 Icons.Default.Tune,
                                 null,
                                 tint = if (eqEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(16.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("Master Equalizer", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Master Equalizer",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
                             Text(
                                 if (eqEnabled) "Status: Running" else "Status: Inactive",
                                 color = if (eqEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                                fontSize = 12.sp
+                                fontSize = 11.sp,
+                                letterSpacing = 0.5.sp
                             )
                         }
                     }
@@ -232,18 +240,19 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
                         Text(
                             selectedPreset,
                             color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Tune, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -258,7 +267,7 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
                     .padding(24.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -266,7 +275,8 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
                         "Frequency Spectrum",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
+                        style = MaterialTheme.typography.titleSmall,
+                        letterSpacing = 0.5.sp
                     )
                     
                     if (selectedPreset == "Custom" && eqEnabled) {
@@ -313,8 +323,9 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
                 "Enhancements",
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                modifier = Modifier.padding(bottom = 24.dp)
+                style = MaterialTheme.typography.titleSmall,
+                letterSpacing = 0.5.sp,
+                modifier = Modifier.padding(bottom = 20.dp)
             )
 
             Row(
@@ -362,9 +373,9 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
                     Text(
                         "Select Sound Profile",
                         color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(bottom = 24.dp)
+                        modifier = Modifier.padding(bottom = 20.dp)
                     )
                     
                     FlowRow(
@@ -488,19 +499,19 @@ fun FrequencyBandSlider(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = thumbY)
-                    .size(24.dp)
+                    .size(20.dp)
                     .shadow(
-                        elevation = if (enabled) 8.dp else 0.dp,
+                        elevation = if (enabled) 6.dp else 0.dp,
                         shape = CircleShape,
                         spotColor = MaterialTheme.colorScheme.primary
                     )
                     .clip(CircleShape)
                     .background(if (enabled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.2f))
-                    .border(4.dp, if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else Color.Transparent, CircleShape),
+                    .border(3.dp, if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.3f) else Color.Transparent, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (enabled && isDragging) {
-                    Box(modifier = Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                    Box(modifier = Modifier.size(5.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
                 }
             }
         }
@@ -527,11 +538,11 @@ fun ControlKnob(
     
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(80.dp)
+                .size(72.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
                 .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), CircleShape)
@@ -547,8 +558,8 @@ fun ControlKnob(
             if (enabled) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
-                        .blur(16.dp)
+                        .size(56.dp)
+                        .blur(14.dp)
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f * glowAlpha), CircleShape)
                 )
             }
@@ -556,7 +567,7 @@ fun ControlKnob(
             val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
             val primaryColorLocal = MaterialTheme.colorScheme.primary
 
-            Canvas(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
                 val radius = size.minDimension / 2
 
                 drawArc(
@@ -564,7 +575,7 @@ fun ControlKnob(
                     startAngle = 135f,
                     sweepAngle = 270f,
                     useCenter = false,
-                    style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                 )
                 if (enabled) {
                     drawArc(
@@ -572,18 +583,18 @@ fun ControlKnob(
                         startAngle = 135f,
                         sweepAngle = 270f * knobValue,
                         useCenter = false,
-                        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }
 
                 val angle = 135f + (270f * knobValue)
                 val rad = Math.toRadians(angle.toDouble())
-                val dotX = center.x + cos(rad).toFloat() * (radius - 8.dp.toPx())
-                val dotY = center.y + sin(rad).toFloat() * (radius - 8.dp.toPx())
+                val dotX = center.x + cos(rad).toFloat() * (radius - 6.dp.toPx())
+                val dotY = center.y + sin(rad).toFloat() * (radius - 6.dp.toPx())
                 
                 drawCircle(
                     color = if (enabled) Color.White else Color.White.copy(alpha = 0.3f),
-                    radius = 4.dp.toPx(),
+                    radius = 3.dp.toPx(),
                     center = Offset(dotX, dotY)
                 )
             }

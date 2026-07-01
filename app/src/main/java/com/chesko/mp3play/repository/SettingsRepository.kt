@@ -54,6 +54,8 @@ class SettingsRepository(context: Context) {
         return idsString.split(",").mapNotNull { it.toLongOrNull() }.toSet()
     }
 
+    fun getFavoritesLastUpdated(): Long = prefs.getLong("favorites_last_updated", System.currentTimeMillis())
+
     fun toggleFavorite(songId: Long) {
         val currentIds = getFavoriteIds().toMutableSet()
         if (currentIds.contains(songId)) {
@@ -61,7 +63,10 @@ class SettingsRepository(context: Context) {
         } else {
             currentIds.add(songId)
         }
-        prefs.edit().putString("favorite_ids", currentIds.joinToString(",")).apply()
+        prefs.edit()
+            .putString("favorite_ids", currentIds.joinToString(","))
+            .putLong("favorites_last_updated", System.currentTimeMillis())
+            .apply()
     }
 
     fun getCustomLyrics(songId: Long): String? = prefs.getString("lyrics_$songId", null)
@@ -79,5 +84,19 @@ class SettingsRepository(context: Context) {
         currentIds.add(0, songId)
         val limitedIds = currentIds.take(100)
         prefs.edit().putString("recently_played_ids", limitedIds.joinToString(",")).apply()
+    }
+
+    fun getPowerMixIds(): List<Long> {
+        val idsString = prefs.getString("power_mix_ids", "") ?: ""
+        if (idsString.isEmpty()) return emptyList()
+        return idsString.split(",").mapNotNull { it.toLongOrNull() }
+    }
+
+    fun addToPowerMix(songId: Long) {
+        val currentIds = getPowerMixIds().toMutableList()
+        if (!currentIds.contains(songId)) {
+            currentIds.add(songId)
+            prefs.edit().putString("power_mix_ids", currentIds.joinToString(",")).apply()
+        }
     }
 }

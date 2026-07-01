@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,13 +55,17 @@ data class ProfileParticle(
 
 @Composable
 fun ProfileScreen(
-    songs: List<Song>,
+    allSongs: List<Song>,
     userName: String,
     userEmail: String,
     profileImageUri: String?,
     onSongClick: (Song) -> Unit,
     onEditField: (String) -> Unit
 ) {
+    val favoriteSongs = remember(allSongs) { allSongs.filter { it.isFavorite } }
+    val albumsCount = remember(allSongs) { allSongs.map { it.albumId }.distinct().size }
+    val artistsCount = remember(allSongs) { allSongs.map { it.artist }.distinct().size }
+
     var isVisible by remember { mutableStateOf(false) }
     var avatarScale by remember { mutableStateOf(1f) }
 
@@ -405,87 +410,41 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ProfileStatCard(
-                                value = "${songs.size}",
+                                value = "${favoriteSongs.size}",
                                 label = "Favorites",
                                 icon = Icons.Default.Favorite,
-                                iconColor = Color(0xFFFF4081)
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(40.dp)
-                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                iconColor = Color(0xFFFF4081),
+                                modifier = Modifier.weight(1f)
                             )
 
                             ProfileStatCard(
-                                value = "12",
-                                label = "Playlists",
-                                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                iconColor = primaryColor
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(40.dp)
-                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                value = "$albumsCount",
+                                label = "Albums",
+                                icon = Icons.Default.Album,
+                                iconColor = primaryColor,
+                                modifier = Modifier.weight(1f)
                             )
 
                             ProfileStatCard(
-                                value = "3",
-                                label = "Genres",
+                                value = "$artistsCount",
+                                label = "Artists",
+                                icon = Icons.Default.Person,
+                                iconColor = Color(0xFF4CAF50),
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            ProfileStatCard(
+                                value = "${allSongs.size}",
+                                label = "Tracks",
                                 icon = Icons.Default.MusicNote,
-                                iconColor = Color(0xFF4CAF50)
+                                iconColor = Color(0xFFFF9800),
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
                 }
             }
 
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 32.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Favorite Tracks",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            letterSpacing = 0.5.sp
-                        )
-                        Text(
-                            text = "${songs.size} songs",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                        )
-                    }
-                }
-            }
-
-            if (songs.isEmpty()) {
-                item {
-                    FavoriteEmptyState(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(40.dp)
-                    )
-                }
-            } else {
-                itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-                    ProfileAnimatedSongItem(
-                        song = song,
-                        index = index,
-                        onClick = { onSongClick(song) }
-                    )
-                }
-            }
         }
 
         Box(
@@ -640,9 +599,11 @@ fun ProfileStatCard(
     value: String,
     label: String,
     icon: ImageVector,
-    iconColor: Color
+    iconColor: Color,
+    modifier: Modifier = Modifier
 ) {
     Column(
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -803,19 +764,19 @@ fun ProfileSongItem(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                modifier = Modifier.size(52.dp)
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Default.MusicNote,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                AsyncImage(
+                    model = song.albumArtUri ?: song.uri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    error = painterResource(id = com.chesko.mp3play.R.drawable.ic_music_splash)
+                )
             }
 
             Spacer(modifier = Modifier.width(14.dp))

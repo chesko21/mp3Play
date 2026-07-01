@@ -37,7 +37,7 @@ private val LightColorScheme = lightColorScheme(
 )
 
 @Composable
-fun Mp3PlayTheme(
+fun VibeMusicTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {

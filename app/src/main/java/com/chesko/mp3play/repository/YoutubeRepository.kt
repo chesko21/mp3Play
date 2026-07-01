@@ -27,6 +27,10 @@ class YoutubeRepository(private val dataSource: YoutubeDataSource) {
         if (success) file else null
     }
 
+    suspend fun getTrendingMusic(): List<Song> = searchYoutube("trending music indonesia")
+    
+    suspend fun getRecentHits(): List<Song> = searchYoutube("lagu populer terbaru 2024")
+
     suspend fun searchYoutube(query: String): List<Song> = withContext(Dispatchers.IO) {
         val songList = mutableListOf<Song>()
         try {
@@ -42,7 +46,7 @@ class YoutubeRepository(private val dataSource: YoutubeDataSource) {
             val matcher = videoBlockPattern.matcher(html)
 
             val addedIds = mutableSetOf<String>()
-            while (matcher.find() && songList.size < 200) {
+            while (matcher.find() && songList.size < 500) {
                 val videoId = matcher.group(1) ?: continue
                 val title = matcher.group(2) ?: matcher.group(3) ?: "YouTube Video"
                 val durationStr = matcher.group(4) ?: "0:00"

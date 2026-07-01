@@ -3,6 +3,8 @@ package com.chesko.mp3play.ui
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Delete
@@ -39,14 +42,40 @@ import com.chesko.mp3play.ui.theme.MusicAccentPurple
 
 @Composable
 fun YoutubeSearchScreen(
-    viewModel: MusicViewModel
+    viewModel: MusicViewModel,
+    onSongClick: (Song) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val youtubeResults by viewModel.youtubeSearchResults.collectAsState()
     val isSearching by viewModel.isSearchingYoutube
     val downloadingSongs = viewModel.downloadingSongs
     val downloadProgress = viewModel.downloadProgress
+    val currentSong by viewModel.currentSong
+    val isPlaying by viewModel.isPlaying
     
+    var songToDelete by remember { mutableStateOf<Song?>(null) }
+    
+    if (songToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { songToDelete = null },
+            title = { Text("Hapus Lagu") },
+            text = { Text("Apakah Anda yakin ingin menghapus '${songToDelete?.title}' dari memori?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    songToDelete?.let { viewModel.deleteDownloadedSong(it) }
+                    songToDelete = null
+                }) {
+                    Text("Hapus", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { songToDelete = null }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+
     Scaffold(
         containerColor = Color.Transparent
     ) { paddingValues ->
@@ -55,13 +84,15 @@ fun YoutubeSearchScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .statusBarsPadding()
-                .padding(top = 24.dp)
+                .padding(top = 20.dp)
         ) {
             Text(
-                text = "Play YouTube",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                text = "Play Or Download From YouTube",
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 20.dp),
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.5.sp
             )
 
             Surface(
@@ -78,6 +109,7 @@ fun YoutubeSearchScreen(
                     placeholder = {
                         Text(
                             "Search on YouTube...",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                         )
                     },
@@ -130,19 +162,23 @@ fun YoutubeSearchScreen(
                 ) {
                     items(youtubeResults) { song ->
                         val isDownloaded = viewModel.isSongDownloaded(song)
+                        val isCurrent = currentSong?.id == song.id
+                        
                         YoutubeResultItem(
                             song = song,
                             isDownloading = downloadingSongs.containsKey(song.id),
                             downloadProgress = downloadProgress[song.id] ?: 0f,
                             isDownloaded = isDownloaded,
+                            isCurrent = isCurrent,
                             onDownload = {
                                 viewModel.downloadSong(song)
                             },
                             onPlay = {
                                 viewModel.playSong(song)
+                                onSongClick(song)
                             },
                             onDelete = {
-                                viewModel.deleteDownloadedSong(song)
+                                songToDelete = song
                             }
                         )
                     }
@@ -169,7 +205,7 @@ fun YoutubeSearchScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Search More", fontWeight = FontWeight.Bold)
+                                    Text("Search More", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -254,15 +290,17 @@ fun EmptyStateSearch(query: String) {
         Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = if (query.isEmpty()) "Search YouTube" else "No videos found",
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp
         )
         Text(
             text = if (query.isEmpty()) "Find your favorite music videos" else "Try a different search term.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+            textAlign = TextAlign.Center,
+            letterSpacing = 0.5.sp
         )
     }
 }
@@ -273,6 +311,7 @@ fun YoutubeResultItem(
     isDownloading: Boolean,
     downloadProgress: Float,
     isDownloaded: Boolean,
+    isCurrent: Boolean = false,
     onDownload: () -> Unit,
     onPlay: () -> Unit,
     onDelete: () -> Unit
@@ -280,9 +319,11 @@ fun YoutubeResultItem(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        color = Color.Transparent,
-        shape = RoundedCornerShape(16.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clickable(onClick = onPlay),
+        color = if (isCurrent) MusicAccentPurple.copy(alpha = 0.1f) else Color.Transparent,
+        shape = RoundedCornerShape(16.dp),
+        border = if (isCurrent) BorderStroke(1.dp, MusicAccentPurple.copy(alpha = 0.3f)) else null
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -290,7 +331,7 @@ fun YoutubeResultItem(
         ) {
             AsyncImage(
                 model = coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
-                    .data(song.albumArtUri)
+                    .data(song.albumArtUri ?: song.uri)
                     .crossfade(true)
                     .build(),
                 contentDescription = null,
@@ -306,16 +347,17 @@ fun YoutubeResultItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
+                    overflow = if (isCurrent) TextOverflow.Clip else TextOverflow.Ellipsis,
+                    color = if (isCurrent) MusicAccentPurple else MaterialTheme.colorScheme.onSurface,
+                    modifier = if (isCurrent) Modifier.basicMarquee() else Modifier
                 )
                 Text(
                     text = song.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isCurrent) MusicAccentPurple.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
             }
 
@@ -349,9 +391,9 @@ fun YoutubeResultItem(
                 } else {
                     IconButton(onClick = onPlay) {
                         Icon(
-                            Icons.Rounded.PlayArrow,
+                            if (isCurrent) Icons.Rounded.Equalizer else Icons.Rounded.PlayArrow,
                             contentDescription = "Play",
-                            tint = Color(0xFF4CAF50)
+                            tint = if (isCurrent) MusicAccentPurple else Color(0xFF4CAF50)
                         )
                     }
                     IconButton(onClick = onDelete) {

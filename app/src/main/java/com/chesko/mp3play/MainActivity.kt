@@ -25,7 +25,7 @@ import com.chesko.mp3play.repository.SettingsRepository
 import com.chesko.mp3play.repository.YoutubeRepository
 import com.chesko.mp3play.ui.MusicPlayerApp
 import com.chesko.mp3play.ui.MusicViewModel
-import com.chesko.mp3play.ui.theme.Mp3PlayTheme
+import com.chesko.mp3play.ui.theme.VibeMusicTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.yausername.youtubedl_android.YoutubeDL
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
             }
             val isDarkMode by viewModel.isDarkMode
 
-            Mp3PlayTheme(darkTheme = isDarkMode) {
+            VibeMusicTheme(darkTheme = isDarkMode) {
                 if (showSplash) {
                     CustomSplashScreen(onSplashScreenFinished = { showSplash = false })
                 } else if (showIntro) {

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,12 +48,6 @@ data class Particle(
 fun CustomSplashScreen(onSplashScreenFinished: () -> Unit) {
     var startAnimation by remember { mutableStateOf(false) }
     var showContent by remember { mutableStateOf(false) }
-
-    val globalAlpha by animateFloatAsState(
-        targetValue = if (startAnimation) 1f else 0f,
-        animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
-        label = "globalAlpha"
-    )
 
     val contentAlpha by animateFloatAsState(
         targetValue = if (showContent) 1f else 0f,
@@ -426,18 +421,32 @@ fun CustomSplashScreen(onSplashScreenFinished: () -> Unit) {
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "MP3",
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.ExtraLight,
-                        color = Color.White.copy(alpha = 0.9f),
-                        letterSpacing = 10.sp
+                        text = "VIBE",
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        letterSpacing = 6.sp,
+                        style = TextStyle(
+                            shadow = Shadow(
+                                color = MusicAccentPurple.copy(alpha = 0.5f),
+                                offset = Offset(0f, 0f),
+                                blurRadius = 20f
+                            )
+                        )
                     )
                     Text(
-                        text = "PLAY",
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        text = "MUSIC",
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Black,
                         color = MusicAccentPurple,
-                        letterSpacing = 10.sp
+                        letterSpacing = 6.sp,
+                        style = TextStyle(
+                            shadow = Shadow(
+                                color = Color.White.copy(alpha = 0.3f),
+                                offset = Offset(0f, 0f),
+                                blurRadius = 20f
+                            )
+                        )
                     )
                 }
 

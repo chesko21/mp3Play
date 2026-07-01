@@ -84,7 +84,9 @@ class SongRepository(private val context: Context, private val settingsRepositor
                         Uri.parse("content://media/external/audio/albumart"),
                         albumId
                     )
-                } else null
+                } else {
+                    uri // Use song URI as fallback for artwork extraction
+                }
 
                 songList.add(Song(id, title, artist, album, data, duration, albumId, uri, albumArtUri))
             }

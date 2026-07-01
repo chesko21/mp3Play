@@ -75,6 +75,9 @@ class MusicViewModel(
     private val _recentlyPlayedSongs = MutableStateFlow<List<Song>>(emptyList())
     val recentlyPlayedSongs = _recentlyPlayedSongs.asStateFlow()
 
+    private val _powerMixSongs = MutableStateFlow<List<Song>>(emptyList())
+    val powerMixSongs = _powerMixSongs.asStateFlow()
+
     private val _isPlaying = mutableStateOf(false)
     val isPlaying: State<Boolean> = _isPlaying
 
@@ -123,6 +126,9 @@ class MusicViewModel(
     private val _isDarkMode = mutableStateOf(settingsRepository.isDarkMode())
     val isDarkMode: State<Boolean> = _isDarkMode
 
+    private val _favoritesLastUpdated = mutableStateOf(settingsRepository.getFavoritesLastUpdated())
+    val favoritesLastUpdated: State<Long> = _favoritesLastUpdated
+
     private val _musicFolderMode = mutableStateOf(settingsRepository.getMusicFolderMode())
     val musicFolderMode: State<String> = _musicFolderMode
 
@@ -132,6 +138,12 @@ class MusicViewModel(
 
     private val _youtubeSearchResults = MutableStateFlow<List<Song>>(emptyList())
     val youtubeSearchResults = _youtubeSearchResults.asStateFlow()
+
+    private val _trendingSongs = MutableStateFlow<List<Song>>(emptyList())
+    val trendingSongs = _trendingSongs.asStateFlow()
+
+    private val _recentHits = MutableStateFlow<List<Song>>(emptyList())
+    val recentHits = _recentHits.asStateFlow()
 
     private val _isSearchingYoutube = mutableStateOf(false)
     val isSearchingYoutube: State<Boolean> = _isSearchingYoutube
@@ -152,6 +164,21 @@ class MusicViewModel(
 
     init {
         loadSongs()
+        fetchTrendingSongs()
+    }
+
+    fun fetchTrendingSongs() {
+        viewModelScope.launch {
+            try {
+                val trending = youtubeRepository.getTrendingMusic()
+                _trendingSongs.value = trending
+                
+                val hits = youtubeRepository.getRecentHits()
+                _recentHits.value = hits
+            } catch (e: Exception) {
+                Log.e("MusicViewModel", "Failed to fetch trending/hits: ${e.message}")
+            }
+        }
     }
 
     fun isSongDownloaded(song: Song): Boolean {
@@ -205,9 +232,9 @@ class MusicViewModel(
         if (query.isBlank()) return
         viewModelScope.launch {
             _isSearchingYoutube.value = true
-            _youtubeDisplayLimit.value = 20
-            _youtubeSearchResults.value = emptyList() // Clear previous results immediately
-            
+            _youtubeDisplayLimit.value = 100
+            _youtubeSearchResults.value = emptyList()
+
             val results = youtubeRepository.searchYoutube(query)
             allYoutubeResults = results
             _youtubeSearchResults.value = results.take(_youtubeDisplayLimit.value)
@@ -217,7 +244,7 @@ class MusicViewModel(
 
     fun loadMoreYoutube() {
         if (_youtubeDisplayLimit.value < allYoutubeResults.size) {
-            _youtubeDisplayLimit.value += 20
+            _youtubeDisplayLimit.value += 100
             _youtubeSearchResults.value = allYoutubeResults.take(_youtubeDisplayLimit.value)
         }
     }
@@ -351,8 +378,43 @@ class MusicViewModel(
             _recentlyPlayedSongs.value = recentIds.mapNotNull { id -> 
                 mappedSongs.find { it.id == id } 
             }
+
+            val powerMixIds = settingsRepository.getPowerMixIds()
+            _powerMixSongs.value = powerMixIds.mapNotNull { id ->
+                mappedSongs.find { it.id == id } ?: trendingSongs.value.find { it.id == id } ?: recentHits.value.find { it.id == id }
+            }
             
             updatePlayerPlaylist()
+        }
+    }
+
+    fun playNext(song: Song) {
+        viewModelScope.launch {
+            // Add to Power Mix (the queue)
+            settingsRepository.addToPowerMix(song.id)
+            val currentPowerMix = _powerMixSongs.value.toMutableList()
+            if (!currentPowerMix.any { it.id == song.id }) {
+                currentPowerMix.add(song)
+                _powerMixSongs.value = currentPowerMix
+            }
+
+            // Media3 logic for Play Next
+            controller?.let { player ->
+                val metadataBuilder = MediaMetadata.Builder()
+                    .setTitle(song.title)
+                    .setArtist(song.artist)
+                song.albumArtUri?.let { metadataBuilder.setArtworkUri(it) }
+
+                val mediaItem = MediaItem.Builder()
+                    .setMediaId(song.id.toString())
+                    .setUri(song.uri)
+                    .setMediaMetadata(metadataBuilder.build())
+                    .build()
+
+                val nextIndex = if (player.mediaItemCount > 0) player.currentMediaItemIndex + 1 else 0
+                player.addMediaItem(nextIndex, mediaItem)
+                _eventMessage.emit("Added to Power Mix (Queue)")
+            }
         }
     }
 
@@ -453,8 +515,7 @@ class MusicViewModel(
             
             updatePlayerPlaylist()
             updatePosition()
-            
-            // Sync initial EQ settings
+
             sendEqCommand("SET_EQ_ENABLED", Bundle().apply { putBoolean("enabled", _eqEnabled.value) })
             sendEqCommand("SET_EQ_BANDS", Bundle().apply { putFloatArray("bands", _eqBands.value.toFloatArray()) })
             sendEqCommand("SET_BASS_BOOST", Bundle().apply { putFloat("strength", _bassBoost.value) })
@@ -466,8 +527,10 @@ class MusicViewModel(
     private fun updatePosition() {
         viewModelScope.launch {
             while (true) {
-                _currentPosition.value = controller?.currentPosition ?: 0L
-                delay(1000)
+                if (_isPlaying.value) {
+                    _currentPosition.value = controller?.currentPosition ?: 0L
+                }
+                delay(200)
             }
         }
     }
@@ -484,6 +547,13 @@ class MusicViewModel(
     }
 
     fun playSong(song: Song) {
+        if (_currentSong.value?.id == song.id) {
+            if (!_isPlaying.value) {
+                controller?.play()
+            }
+            return
+        }
+
         _lyrics.value = null
         _lastPlayedSong.value = song
         _currentSong.value = song
@@ -492,6 +562,7 @@ class MusicViewModel(
         val downloadedUri = getDownloadedSongUri(song)
         if (downloadedUri != null) {
             val offlineSong = song.copy(uri = downloadedUri)
+            _currentPosition.value = 0L
             _currentSong.value = offlineSong
             _lastPlayedSong.value = offlineSong
             executePlay(offlineSong)
@@ -507,6 +578,19 @@ class MusicViewModel(
             }
 
             if (activeDownloads.contains(videoId)) return
+            
+            val cacheFile = File(getApplication().cacheDir, "youtube_cache/$videoId.mp3")
+            if (cacheFile.exists() && cacheFile.length() > 0) {
+                val cachedUri = Uri.parse("file://${cacheFile.absolutePath}")
+                val cachedSong = song.copy(uri = cachedUri)
+                _currentPosition.value = 0L
+                _currentSong.value = cachedSong
+                _lastPlayedSong.value = cachedSong
+                executePlay(cachedSong)
+                viewModelScope.launch { _eventMessage.emit("Playing from Cache") }
+                return
+            }
+
             activeDownloads.add(videoId)
 
             controller?.let {
@@ -516,19 +600,33 @@ class MusicViewModel(
             viewModelScope.launch {
                 try {
                     _isProcessingCache.value = true
-                    _eventMessage.emit("Converting YouTube to MP3 (Cache)...")
+                    _currentPosition.value = 0L
+                    val streamUrl = youtubeRepository.getDirectAudioUrl(videoId)
                     
-                    val audioFile = youtubeRepository.getAudioFile(getApplication(), videoId)
-                    
-                    if (audioFile != null) {
-                        val cachedUri = Uri.fromFile(audioFile)
-                        val streamSong = song.copy(uri = cachedUri)
+                    if (streamUrl != null) {
+                        val streamUri = Uri.parse(streamUrl)
+                        val streamSong = song.copy(uri = streamUri)
                         _currentSong.value = streamSong
                         _lastPlayedSong.value = streamSong
                         executePlay(streamSong)
-                        _eventMessage.emit("Ready to Playing")
+                        _eventMessage.emit("Streaming Online...")
+
+                        launch(Dispatchers.IO) {
+                            youtubeRepository.getAudioFile(getApplication(), videoId)
+                        }
                     } else {
-                        _eventMessage.emit("Failed to download. Cobalt API might be rate-limited.")
+                        _eventMessage.emit("Stream failed, trying to cache...")
+                        val audioFile = youtubeRepository.getAudioFile(getApplication(), videoId)
+                        if (audioFile != null) {
+                            val cachedUri = Uri.parse("file://${audioFile.absolutePath}")
+                            val cachedSong = song.copy(uri = cachedUri)
+                            _currentSong.value = cachedSong
+                            _lastPlayedSong.value = cachedSong
+                            executePlay(cachedSong)
+                            _eventMessage.emit("Ready to Playing")
+                        } else {
+                            _eventMessage.emit("Failed to load audio.")
+                        }
                     }
                 } catch (e: Exception) {
                     _eventMessage.emit("Network error.")
@@ -543,7 +641,7 @@ class MusicViewModel(
     }
 
     private fun addToRecentlyPlayed(song: Song) {
-        if (song.id == -1L) return // Don't add temporary/online songs without ID
+        if (song.id == -1L) return
         
         settingsRepository.addRecentlyPlayedId(song.id)
         val currentRecent = _recentlyPlayedSongs.value.toMutableList()
@@ -620,6 +718,7 @@ class MusicViewModel(
 
     fun toggleFavorite(song: Song) {
         settingsRepository.toggleFavorite(song.id)
+        _favoritesLastUpdated.value = settingsRepository.getFavoritesLastUpdated()
         val updatedSongs = _songs.value.map {
             if (it.id == song.id) it.copy(isFavorite = !it.isFavorite) else it
         }
@@ -742,58 +841,84 @@ class MusicViewModel(
     private fun getNormalizedMetadata(song: Song): Pair<String, String> {
         var artist = song.artist.trim()
         var title = song.title.trim()
-        val noiseRegex = Regex("(?i)\\(.*?\\)|\\[.*?\\]|\\b(official|video|lyrics|audio|hd|4k|music video|full audio)\\b")
-        title = title.replace(noiseRegex, "").trim()
-        artist = artist.replace(noiseRegex, "").trim()
-        if (artist.lowercase().contains("unknown") || artist.isEmpty()) {
-            if (title.contains(" - ")) {
-                val parts = title.split(" - ")
-                artist = parts[0].trim()
-                title = parts.subList(1, parts.size).joinToString(" ").trim()
-            } else if (title.contains("-")) {
-                artist = "" 
-                title = title.replace("-", " ")
+        
+        val noiseRegex = Regex("(?i)\\(.*?\\)|\\[.*?\\]|\\b(official|video|lyrics|audio|hd|4k|music video|full audio|remix|cover|karaoke|live|prod by|feat|ft)\\b|[^\\w\\s\\-\\']", RegexOption.IGNORE_CASE)
+        
+        title = title.replace(noiseRegex, " ").replace(Regex("\\s+"), " ").trim()
+        artist = artist.replace(noiseRegex, " ").replace(Regex("\\s+"), " ").trim()
+        
+        if (artist.lowercase().contains("unknown") || artist.lowercase().contains("youtube") || artist.isEmpty()) {
+            val separators = listOf(" - ", " – ", " — ", " : ", " | ")
+            var found = false
+            for (sep in separators) {
+                if (title.contains(sep)) {
+                    val parts = title.split(sep)
+                    if (parts.size >= 2) {
+                        artist = parts[0].trim()
+                        title = parts.subList(1, parts.size).joinToString(" ").trim()
+                        found = true
+                        break
+                    }
+                }
+            }
+            if (!found && title.contains("-")) {
+                 val parts = title.split("-")
+                 artist = parts[0].trim()
+                 title = parts.subList(1, parts.size).joinToString(" ").trim()
             }
         }
-        title = title.replace("-", " ").replace("_", " ").replace(Regex("\\s+"), " ").trim()
-        artist = artist.replace("-", " ").replace("_", " ").replace(Regex("\\s+"), " ").trim()
+        
+        if (artist.isEmpty() || artist.lowercase().contains("youtube")) {
+            artist = ""
+        }
+
         return artist to title
     }
 
     private suspend fun fetchLyricsByScraping(artist: String, title: String): String? = withContext(Dispatchers.IO) {
         try {
-            val query = "$artist $title lyrics".trim().replace(" ", "+")
-            val searchUrl = "https://www.google.com/search?q=$query"
+            val mxQuery = "$artist $title musixmatch".trim().replace(" ", "+")
+            val mxUrl = "https://www.google.com/search?q=$mxQuery"
             val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"
-            val doc: Document = Jsoup.connect(searchUrl)
+            
+            val doc: Document = Jsoup.connect(mxUrl)
                 .userAgent(userAgent)
-                .header("Accept-Language", "en-US,en;q=0.9")
                 .timeout(10000)
                 .get()
-            val googleLyrics = doc.select("div[data-lyricid]").firstOrNull() ?:
-                             doc.select("div.BNeawe.tAd7D.AP7Wnd").firstOrNull { it.text().lines().size > 5 } ?:
-                             doc.select("div.ob061r").firstOrNull() ?:
-                             doc.select("div.ujud9").firstOrNull()
-            if (googleLyrics != null) {
-                val lyricsText = googleLyrics.wholeText().trim()
-                if (lyricsText.lines().size > 3) {
-                    val cleanLyrics = lyricsText.substringBefore("Source:").trim()
-                    return@withContext cleanLyrics
-                }
-            }
-            val descriptions = doc.select("div.BNeawe.s3v9rd.AP7Wnd")
-            for (desc in descriptions) {
-                val text = desc.text()
-                if (text.lines().size > 8) {
-                    return@withContext text
-                }
-            }
+            
             val links = doc.select("a[href]")
             for (link in links) {
                 val url = link.attr("abs:href")
-                val scraped = tryFetchFromUrl(url, userAgent)
-                if (scraped != null) return@withContext scraped
+                if (url.contains("musixmatch.com/lyrics/")) {
+                    val scraped = tryFetchFromUrl(url, userAgent)
+                    if (scraped != null) return@withContext scraped
+                }
             }
+
+            val query = "$artist $title lyrics".trim().replace(" ", "+")
+            val searchUrl = "https://www.google.com/search?q=$query"
+            val generalDoc: Document = Jsoup.connect(searchUrl).userAgent(userAgent).timeout(10000).get()
+            
+            val googleLyrics = generalDoc.select("div[data-lyricid]").firstOrNull() ?:
+                             generalDoc.select("div.BNeawe.tAd7D.AP7Wnd").firstOrNull { it.text().lines().size > 5 } ?:
+                             generalDoc.select("div.ob061r").firstOrNull() ?:
+                             generalDoc.select("div.ujud9").firstOrNull()
+            
+            if (googleLyrics != null) {
+                val lyricsText = googleLyrics.wholeText().trim()
+                if (lyricsText.lines().size > 3) {
+                    return@withContext lyricsText.substringBefore("Source:").trim()
+                }
+            }
+
+            for (link in generalDoc.select("a[href]")) {
+                val url = link.attr("abs:href")
+                if (url.contains("genius.com/") || url.contains("azlyrics.com/lyrics/")) {
+                    val scraped = tryFetchFromUrl(url, userAgent)
+                    if (scraped != null) return@withContext scraped
+                }
+            }
+
             null
         } catch (e: Exception) {
             null

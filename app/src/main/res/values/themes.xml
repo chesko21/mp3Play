@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Mp3Play" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.VibeMusic" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#070714</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
@@ -9,6 +9,6 @@
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#070714</item>
         <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
-        <item name="postSplashScreenTheme">@style/Theme.Mp3Play</item>
+        <item name="postSplashScreenTheme">@style/Theme.VibeMusic</item>
     </style>
 </resources>
