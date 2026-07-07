@@ -1,8 +1,9 @@
 @file:Suppress("DEPRECATION")
 package com.chesko.mp3play
 
-import android.app.ActivityOptions
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
@@ -46,19 +47,28 @@ class PlaybackService : MediaSessionService() {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
                     initAudioEffects(audioSessionId)
+                    sendAudioSessionId(audioSessionId)
                 }
+            }
+
+            override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                updateWidget()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                updateWidget()
             }
         })
 
         val intent = Intent(this, MainActivity::class.java).apply {
             putExtra("NAV_TARGET", "PLAYER")
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val pendingIntent = PendingIntent.getActivity(
             this,
             0,
             intent,
-            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            ActivityOptions.makeBasic().toBundle()
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         mediaSession = MediaSession.Builder(this, player)
@@ -235,6 +245,33 @@ class PlaybackService : MediaSessionService() {
         Log.d("PlaybackService", "Applying Reverb: $strength")
         val preset = (strength * 6).toInt().toShort().coerceIn(0, 6)
         reverb?.preset = preset
+    }
+
+    private fun sendAudioSessionId(audioSessionId: Int) {
+        mediaSession?.broadcastCustomCommand(
+            androidx.media3.session.SessionCommand("AUDIO_SESSION_ID", Bundle().apply {
+                putInt("audioSessionId", audioSessionId)
+            }),
+            Bundle.EMPTY
+        )
+    }
+
+    private fun updateWidget() {
+        val player = mediaSession?.player ?: return
+        val context = applicationContext
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val componentName = ComponentName(context, MusicWidgetProvider::class.java)
+        val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+        
+        for (appWidgetId in appWidgetIds) {
+            MusicWidgetProvider.updateAppWidget(
+                context, 
+                appWidgetManager, 
+                appWidgetId, 
+                player.mediaMetadata, 
+                player.isPlaying
+            )
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {

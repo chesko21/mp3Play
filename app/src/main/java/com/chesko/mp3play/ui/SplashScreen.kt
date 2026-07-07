@@ -176,17 +176,7 @@ fun CustomSplashScreen(onSplashScreenFinished: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF060612),
-                        Color(0xFF0A0A20),
-                        Color(0xFF151536),
-                        Color(0xFF0E0E28),
-                        Color(0xFF060612)
-                    )
-                )
-            ),
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -397,7 +387,7 @@ fun CustomSplashScreen(onSplashScreenFinished: () -> Unit) {
                             .background(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        MusicAccentPurple.copy(alpha = glowIntensity * 0.2f),
+                                        MusicAccentPurple.copy(alpha = glowIntensity * 0.1f),
                                         Color.Transparent
                                     ),
                                     center = Offset(70f, 70f),
@@ -569,37 +559,5 @@ fun CustomSplashScreen(onSplashScreenFinished: () -> Unit) {
                 )
             }
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF060612).copy(alpha = 0.7f),
-                            Color(0xFF060612).copy(alpha = 0.3f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color(0xFF060612).copy(alpha = 0.3f),
-                            Color(0xFF060612).copy(alpha = 0.7f)
-                        )
-                    )
-                )
-        )
     }
 }

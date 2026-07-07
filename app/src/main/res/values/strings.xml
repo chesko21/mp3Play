@@ -9,4 +9,43 @@
     <string name="updated_minutes_ago">Updated %d minutes ago</string>
     <string name="updated_hours_ago">Updated %d hours ago</string>
     <string name="updated_days_ago">Updated %d days ago</string>
+
+    <!-- App Strings -->
+    <string name="good_morning">Good morning</string>
+    <string name="good_afternoon">Good afternoon</string>
+    <string name="good_evening">Good evening</string>
+    <string name="good_night">Good night</string>
+    <string name="ready_for_session">Ready for your music session?</string>
+
+    <string name="section_trending">Trending Community</string>
+    <string name="section_hits">All Time Hits</string>
+    <string name="section_chill">Chill Vibes</string>
+    <string name="section_global">Global Hits</string>
+    <string name="section_new">New Releases</string>
+    <string name="section_charts">Top Charts</string>
+    <string name="section_popular">Popular Now</string>
+
+    <string name="see_all">See all</string>
+    <string name="view_all">View all</string>
+
+    <!-- Search -->
+    <string name="search_hint">Search songs, albums, artists...</string>
+    <string name="search_youtube">Search YouTube</string>
+    <string name="no_videos_found">No videos found</string>
+    <string name="find_music_videos">Find your favorite music videos</string>
+    <string name="try_different_search">Try a different search term.</string>
+    <string name="top_result">Top result</string>
+    <string name="search_more">Search More</string>
+
+    <!-- Player -->
+    <string name="playing_from_library">PLAYING FROM YOUR LIBRARY</string>
+    <string name="add_to_playlist">Add to Playlist</string>
+    <string name="play_next">Play Next</string>
+    <string name="share">Share</string>
+
+    <!-- Sleep Timer -->
+    <string name="sleep_timer">Sleep Timer</string>
+    <string name="timer_off">Off</string>
+    <string name="minutes_label">%d min</string>
+    <string name="timer_set_for">Timer set for %d minutes</string>
 </resources>

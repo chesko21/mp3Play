@@ -3,7 +3,6 @@
     <style name="Theme.VibeMusic" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#070714</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowFullscreen">true</item>
     </style>
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen">

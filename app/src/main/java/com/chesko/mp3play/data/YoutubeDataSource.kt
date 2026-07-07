@@ -26,8 +26,10 @@ class YoutubeDataSource {
         try {
             val videoUrl = "https://www.youtube.com/watch?v=$videoId"
             val request = YoutubeDLRequest(videoUrl)
-            request.addOption("-f", "bestaudio")
-            request.addOption("--extractor-args", "youtube:player_client=default,-android_sdkless")
+            request.addOption("-f", "bestaudio/best")
+            request.addOption("--extractor-args", "youtube:player_client=android,web;player_skip=webpage,configs")
+            request.addOption("--force-ipv4")
+            request.addOption("--no-check-certificate")
             
             val streamInfo = YoutubeDL.getInstance().getInfo(request)
             Log.d("YoutubeDataSource", "Local extraction success: ${streamInfo.url}")
@@ -51,7 +53,9 @@ class YoutubeDataSource {
             request.addOption("--embed-thumbnail")
             request.addOption("--add-metadata")
             request.addOption("--no-mtime")
-            request.addOption("--extractor-args", "youtube:player_client=default,-android_sdkless")
+            request.addOption("--extractor-args", "youtube:player_client=android,web;player_skip=webpage,configs")
+            request.addOption("--force-ipv4")
+            request.addOption("--no-check-certificate")
 
             Log.d("YoutubeDataSource", "Starting YoutubeDL download for: $videoId")
             YoutubeDL.getInstance().execute(request) { progress, eta, line ->

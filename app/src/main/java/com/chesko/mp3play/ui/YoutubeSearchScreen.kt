@@ -3,7 +3,6 @@ package com.chesko.mp3play.ui
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,11 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -40,10 +41,12 @@ import com.chesko.mp3play.R
 import com.chesko.mp3play.model.Song
 import com.chesko.mp3play.ui.theme.MusicAccentPurple
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YoutubeSearchScreen(
     viewModel: MusicViewModel,
-    onSongClick: (Song) -> Unit
+    onSongClick: (Song) -> Unit,
+    onPlayListClick: (List<Song>, Int) -> Unit = { _, _ -> }
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val youtubeResults by viewModel.youtubeSearchResults.collectAsState()
@@ -84,64 +87,61 @@ fun YoutubeSearchScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .statusBarsPadding()
-                .padding(top = 20.dp)
         ) {
-            Text(
-                text = "Play Or Download From YouTube",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.5.sp
-            )
-
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                    .padding(bottom = 8.dp)
             ) {
-                TextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            "Search on YouTube...",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    leadingIcon = {
-                        IconButton(onClick = { viewModel.searchYoutube(searchQuery) }) {
-                            Icon(Icons.Default.Search, null, tint = MusicAccentPurple)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                        ) {
+                            TextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = {
+                                    Text(
+                                        stringResource(R.string.search_hint),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                leadingIcon = {
+                                    Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(Icons.Rounded.Close, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { viewModel.searchYoutube(searchQuery) })
+                            )
                         }
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { viewModel.searchYoutube(searchQuery) })
-                )
+                    }
             }
 
             if (isSearching) {
@@ -156,11 +156,34 @@ fun YoutubeSearchScreen(
             } else if (youtubeResults.isEmpty()) {
                 EmptyStateSearch(searchQuery)
             } else {
+                val topArtist = remember(youtubeResults) { youtubeResults.find { it.albumId == -2L } }
+                
+                val searchResults = youtubeResults.filter { it.albumId != -2L }
+                
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(youtubeResults) { song ->
+                    if (topArtist != null) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.top_result),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            TopArtistCard(
+                                artist = topArtist,
+                                searchResults = searchResults,
+                                viewModel = viewModel,
+                                onSongClick = onSongClick,
+                                onPlayListClick = onPlayListClick
+                            )
+                        }
+                    }
+
+                    items(searchResults) { song ->
                         val isDownloaded = viewModel.isSongDownloaded(song)
                         val isCurrent = currentSong?.id == song.id
                         
@@ -174,8 +197,11 @@ fun YoutubeSearchScreen(
                                 viewModel.downloadSong(song)
                             },
                             onPlay = {
-                                viewModel.playSong(song)
-                                onSongClick(song)
+                                val index = searchResults.indexOf(song)
+                                if (index != -1) {
+                                    onPlayListClick(searchResults, index)
+                                    onSongClick(song)
+                                }
                             },
                             onDelete = {
                                 songToDelete = song
@@ -205,7 +231,7 @@ fun YoutubeSearchScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Search More", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.search_more), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -289,19 +315,116 @@ fun EmptyStateSearch(query: String) {
         )
         Spacer(modifier = Modifier.height(24.dp))
         Text(
-            text = if (query.isEmpty()) "Search YouTube" else "No videos found",
+            text = if (query.isEmpty()) stringResource(R.string.search_youtube) else stringResource(R.string.no_videos_found),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp
         )
         Text(
-            text = if (query.isEmpty()) "Find your favorite music videos" else "Try a different search term.",
+            text = if (query.isEmpty()) stringResource(R.string.find_music_videos) else stringResource(R.string.try_different_search),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
             textAlign = TextAlign.Center,
             letterSpacing = 0.5.sp
         )
+    }
+}
+
+@Composable
+fun TopArtistCard(
+    artist: Song,
+    searchResults: List<Song>,
+    viewModel: MusicViewModel,
+    onSongClick: (Song) -> Unit,
+    onPlayListClick: (List<Song>, Int) -> Unit = { _, _ -> }
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+            ) {
+                AsyncImage(
+                    model = artist.albumArtUri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    error = painterResource(id = R.drawable.ic_music_splash)
+                )
+            }
+            
+            Spacer(modifier = Modifier.width(16.dp))
+            
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = artist.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                
+                Text(
+                    text = "Artis • YouTube Music",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+                
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { 
+                            if (searchResults.isNotEmpty()) {
+                                onPlayListClick(searchResults, 0)
+                                onSongClick(searchResults.first())
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.onSurface,
+                            contentColor = MaterialTheme.colorScheme.surface
+                        ),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) {
+                        Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Acak", fontSize = 12.sp)
+                    }
+                    
+                    OutlinedButton(
+                        onClick = { 
+                            if (searchResults.isNotEmpty()) {
+                                onPlayListClick(searchResults, 0)
+                                onSongClick(searchResults.first())
+                            }
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
+                        modifier = Modifier.height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) {
+                        Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurface)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Play All", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -316,91 +439,66 @@ fun YoutubeResultItem(
     onPlay: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val isArtist = song.albumId == -2L
+    
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
             .clickable(onClick = onPlay),
-        color = if (isCurrent) MusicAccentPurple.copy(alpha = 0.1f) else Color.Transparent,
-        shape = RoundedCornerShape(16.dp),
-        border = if (isCurrent) BorderStroke(1.dp, MusicAccentPurple.copy(alpha = 0.3f)) else null
+        color = if (isCurrent) MusicAccentPurple.copy(alpha = 0.1f) else Color.Transparent
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
-                model = coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
-                    .data(song.albumArtUri ?: song.uri)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = null,
+            Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-                contentScale = ContentScale.Crop,
-                error = painterResource(id = R.drawable.ic_music_splash)
-            )
+                    .size(if (isArtist) 56.dp else 52.dp)
+                    .clip(if (isArtist) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(4.dp))
+            ) {
+                AsyncImage(
+                    model = song.albumArtUri ?: song.uri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    error = painterResource(id = R.drawable.ic_music_splash)
+                )
+            }
 
             Spacer(modifier = Modifier.width(16.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    overflow = if (isCurrent) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    color = if (isCurrent) MusicAccentPurple else MaterialTheme.colorScheme.onSurface,
-                    modifier = if (isCurrent) Modifier.basicMarquee() else Modifier
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (isCurrent) MusicAccentPurple else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isCurrent) MusicAccentPurple.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    text = if (isArtist) "Artis" else "Lagu • ${song.artist}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (isDownloading) {
-                    Box(
-                        modifier = Modifier.size(48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+            if (!isArtist) {
+                IconButton(onClick = if (isDownloaded) onDelete else onDownload) {
+                    if (isDownloading) {
                         CircularProgressIndicator(
                             progress = { downloadProgress },
-                            modifier = Modifier.size(24.dp),
-                            color = MusicAccentPurple,
-                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
                         )
-                        Text(
-                            text = "${(downloadProgress * 100).toInt()}%",
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MusicAccentPurple
-                        )
-                    }
-                } else if (!isDownloaded) {
-                    IconButton(onClick = onDownload) {
+                    } else {
                         Icon(
-                            Icons.Default.Download, 
-                            "Download", 
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                    }
-                } else {
-                    IconButton(onClick = onPlay) {
-                        Icon(
-                            if (isCurrent) Icons.Rounded.Equalizer else Icons.Rounded.PlayArrow,
-                            contentDescription = "Play",
-                            tint = if (isCurrent) MusicAccentPurple else Color(0xFF4CAF50)
-                        )
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            Icons.Rounded.Delete,
-                            contentDescription = "Delete",
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+                            if (isDownloaded) Icons.Rounded.Delete else Icons.Default.Download,
+                            null,
+                            tint = if (isDownloaded) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }

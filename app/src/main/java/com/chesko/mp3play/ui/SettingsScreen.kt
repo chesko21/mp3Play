@@ -58,9 +58,11 @@ fun SettingsScreen(
     val audioQuality by viewModel.audioQuality
     val isDarkMode by viewModel.isDarkMode
     val folderMode by viewModel.musicFolderMode
+    val sleepTimerMinutes by viewModel.sleepTimerMinutes
 
     var showQualityDialog by remember { mutableStateOf(false) }
     var showFolderDialog by remember { mutableStateOf(false) }
+    var showSleepTimerDialog by remember { mutableStateOf(false) }
     var isVisible by remember { mutableStateOf(false) }
 
     val scrollState = rememberScrollState()
@@ -316,6 +318,32 @@ fun SettingsScreen(
                     Column(modifier = Modifier.padding(20.dp)) {
 
                         EnhancedSettingItem(
+                            title = "Sleep Timer",
+                            subtitle = if (sleepTimerMinutes > 0) "Stopping in $sleepTimerMinutes minutes" else "Automatically pause playback",
+                            icon = Icons.Rounded.Timer,
+                            iconBackgroundColor = Color(0xFFE91E63).copy(alpha = 0.2f),
+                            onClick = { showSleepTimerDialog = true },
+                            trailing = {
+                                if (sleepTimerMinutes > 0) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xFFE91E63)
+                                    ) {
+                                        Text(
+                                            text = sleepTimerMinutes.toString(),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        )
+
+                        EnhancedDivider()
+
+                        EnhancedSettingItem(
                             title = "Dark Mode",
                             subtitle = if (isDarkMode) "Enhanced visual comfort" else "Classic bright look",
                             icon = if (isDarkMode) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
@@ -409,6 +437,28 @@ fun SettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
+            }
+        }
+    }
+
+    if (showSleepTimerDialog) {
+        EnhancedDialog(
+            onDismiss = { showSleepTimerDialog = false },
+            title = "Sleep Timer",
+            icon = Icons.Rounded.Timer
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(0, 5, 15, 30, 45, 60, 90).forEach { minutes ->
+                    EnhancedRadioItem(
+                        title = if (minutes == 0) "Off" else "$minutes Minutes",
+                        description = if (minutes == 0) "Don't stop music automatically" else "Pause music after $minutes minutes",
+                        selected = sleepTimerMinutes == minutes,
+                        onClick = {
+                            viewModel.setSleepTimer(minutes)
+                            showSleepTimerDialog = false
+                        }
+                    )
+                }
             }
         }
     }

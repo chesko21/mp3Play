@@ -14,11 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.*
 import com.chesko.mp3play.ui.IntroScreen
 import com.chesko.mp3play.ui.CustomSplashScreen
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.chesko.mp3play.data.YoutubeDataSource
 import com.chesko.mp3play.repository.SongRepository
 import com.chesko.mp3play.repository.SettingsRepository
@@ -28,6 +24,7 @@ import com.chesko.mp3play.ui.MusicViewModel
 import com.chesko.mp3play.ui.theme.VibeMusicTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.ffmpeg.FFmpeg
 import android.util.Log
@@ -40,30 +37,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         checkIntent(intent)
-        
-        try {
-            YoutubeDL.getInstance().init(this)
-            FFmpeg.getInstance().init(this)
-        } catch (e: Exception) {
-            Log.e("MainActivity", "Failed to initialize YoutubeDL", e)
-        }
-        
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()),
-            navigationBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb())
-        )
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
-        windowInsetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        )
 
         val settingsRepository = SettingsRepository(applicationContext)
         val repository = SongRepository(applicationContext, settingsRepository)
         val youtubeDataSource = YoutubeDataSource()
 
-        lifecycleScope.launch {
-            youtubeDataSource.updateBinary(applicationContext)
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                YoutubeDL.getInstance().init(applicationContext)
+                FFmpeg.getInstance().init(applicationContext)
+                youtubeDataSource.updateBinary(applicationContext)
+            } catch (e: Exception) {
+                Log.e("MainActivity", "Failed to initialize background services", e)
+            }
         }
 
         val youtubeRepository = YoutubeRepository(youtubeDataSource)
@@ -80,8 +71,9 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(!settingsRepository.isIntroCompleted() && !isFromNotification.value) 
             }
             val isDarkMode by viewModel.isDarkMode
+            val isDynamicColor = true
 
-            VibeMusicTheme(darkTheme = isDarkMode) {
+            VibeMusicTheme(darkTheme = isDarkMode, dynamicColor = isDynamicColor) {
                 if (showSplash) {
                     CustomSplashScreen(onSplashScreenFinished = { showSplash = false })
                 } else if (showIntro) {

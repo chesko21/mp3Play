@@ -5,8 +5,14 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import com.chesko.mp3play.model.Song
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 class SongRepository(private val context: Context, private val settingsRepository: SettingsRepository) {
+    fun getSongs(): Flow<List<Song>> = flow {
+        emit(fetchSongs())
+    }
+
     fun fetchSongs(): List<Song> {
         val songList = mutableListOf<Song>()
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI

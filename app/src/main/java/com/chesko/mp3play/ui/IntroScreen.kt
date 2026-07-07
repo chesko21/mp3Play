@@ -133,16 +133,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
         label = "logoScale"
     )
 
-    val buttonPulse by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "buttonPulse"
-    )
-
     LaunchedEffect(Unit) {
         while (true) {
             animatedNotes = animatedNotes.map { note ->
@@ -236,8 +226,7 @@ fun IntroScreen(onGetStarted: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 32.dp, vertical = 64.dp),
+                .padding(horizontal = 32.dp, vertical = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -247,7 +236,7 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                     .offset(y = logoFloat.dp)
                     .scale(logoScale)
                     .graphicsLayer {
-                        shadowElevation = 30f
+                        shadowElevation = 20f
                         shape = CircleShape
                         clip = false
                     },
@@ -257,15 +246,15 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                 for (i in 1..3) {
                     Canvas(
                         modifier = Modifier
-                            .size((200 + i * 40).dp)
+                            .size((120 + i * 30).dp)
                             .rotate(if (i % 2 == 0) ringRotation else -ringRotation)
-                            .alpha(0.2f / i)
+                            .alpha(0.15f / i)
                     ) {
                         drawCircle(
                             color = primaryColor,
                             style = Stroke(
                                 width = 1.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
                             )
                         )
                     }
@@ -274,18 +263,18 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                 // Ambient Glow
                 Box(
                     modifier = Modifier
-                        .size(180.dp)
+                        .size(110.dp)
                         .scale(glowPulse)
-                        .blur(40.dp)
-                        .background(primaryColor.copy(alpha = 0.25f), CircleShape)
+                        .blur(30.dp)
+                        .background(primaryColor.copy(alpha = 0.2f), CircleShape)
                 )
 
                 // Main Logo Container
                 Surface(
-                    modifier = Modifier.size(160.dp),
-                    shape = RoundedCornerShape(48.dp),
+                    modifier = Modifier.size(90.dp),
+                    shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.1f),
-                    border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(primaryColor, Color.Transparent)))
+                    border = BorderStroke(1.dp, Brush.linearGradient(listOf(primaryColor, Color.Transparent)))
                 ) {
                     Box(
                         modifier = Modifier
@@ -293,7 +282,7 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                             .background(
                                 Brush.radialGradient(
                                     colors = listOf(
-                                        primaryColor.copy(alpha = 0.4f),
+                                        primaryColor.copy(alpha = 0.3f),
                                         Color.Transparent
                                     )
                                 )
@@ -304,9 +293,9 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                             painter = painterResource(id = R.drawable.ic_music_splash),
                             contentDescription = "VibeMusic Logo",
                             modifier = Modifier
-                                .size(90.dp)
+                                .size(50.dp)
                                 .graphicsLayer {
-                                    rotationZ = sin(ringRotation * PI / 180f).toFloat() * 3f
+                                    rotationZ = sin(ringRotation * PI / 180f).toFloat() * 2f
                                 },
                             tint = Color.Unspecified
                         )
@@ -314,7 +303,7 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(70.dp))
+            Spacer(modifier = Modifier.height(40.dp))
 
             // Text Content Section
             Column(
@@ -325,48 +314,48 @@ fun IntroScreen(onGetStarted: () -> Unit) {
             ) {
                 Text(
                     text = "Vibe Your Soul",
-                    style = MaterialTheme.typography.displaySmall.copy(
+                    style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Black,
-                        letterSpacing = (-1).sp
+                        letterSpacing = (-0.5).sp
                     ),
                     color = onSurfaceColor
                 )
                 
                 Text(
                     text = "Experience Music Like Never Before",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = primaryColor,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = 2.dp)
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(onSurfaceColor.copy(alpha = 0.04f))
-                        .border(1.dp, onSurfaceColor.copy(alpha = 0.06f), RoundedCornerShape(20.dp))
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(onSurfaceColor.copy(alpha = 0.03f))
+                        .border(1.dp, onSurfaceColor.copy(alpha = 0.05f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
                 ) {
                     Text(
-                        text = "Join millions of music lovers. High-quality streaming, offline listening, and personalized playlists tailored just for you.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = onSurfaceColor.copy(alpha = 0.6f),
+                        text = "High-quality streaming, offline listening, and personalized playlists tailored just for you.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = onSurfaceColor.copy(alpha = 0.5f),
                         textAlign = TextAlign.Center,
-                        lineHeight = 22.sp
+                        lineHeight = 18.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(60.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             // Feature Highlights
             Row(
                 modifier = Modifier
                     .alpha(contentAlpha)
-                    .padding(bottom = 40.dp),
-                horizontalArrangement = Arrangement.spacedBy(32.dp)
+                    .padding(bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 FeatureItem("Hi-Fi", Icons.Rounded.Headset)
                 FeatureItem("Offline", Icons.Rounded.WifiOff)
@@ -378,35 +367,18 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                 modifier = Modifier
                     .offset(y = contentOffset)
                     .alpha(contentAlpha)
-                    .fillMaxWidth()
             ) {
-                // Button Shadow/Glow
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .scale(buttonPulse * 1.1f)
-                        .blur(20.dp)
-                        .background(primaryColor.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
-                )
-                
-                Button(
+                TextButton(
                     onClick = {
-                        buttonScale = 0.94f
+                        buttonScale = 0.96f
                         onGetStarted()
                     },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .scale(buttonScale),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = primaryColor,
-                        contentColor = Color.White
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 12.dp,
-                        pressedElevation = 4.dp
+                        .scale(buttonScale)
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = primaryColor
                     )
                 ) {
                     Row(
@@ -415,23 +387,23 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                     ) {
                         Text(
                             text = "Get Started",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.sp
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp
                         )
                         
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
             
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "By continuing, you agree to our Terms & Privacy Policy",

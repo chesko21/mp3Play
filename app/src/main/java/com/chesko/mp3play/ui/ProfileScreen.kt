@@ -7,16 +7,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,7 +24,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -38,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.chesko.mp3play.model.Song
-import com.chesko.mp3play.ui.theme.MusicAccentPurple
 import kotlinx.coroutines.delay
 import kotlin.math.*
 import kotlin.random.Random
@@ -63,33 +58,13 @@ fun ProfileScreen(
     onEditField: (String) -> Unit
 ) {
     val favoriteSongs = remember(allSongs) { allSongs.filter { it.isFavorite } }
-    val albumsCount = remember(allSongs) { allSongs.map { it.albumId }.distinct().size }
     val artistsCount = remember(allSongs) { allSongs.map { it.artist }.distinct().size }
 
     var isVisible by remember { mutableStateOf(false) }
-    var avatarScale by remember { mutableStateOf(1f) }
+    val avatarScale = 1f
 
     val infiniteTransition = rememberInfiniteTransition(label = "profile")
 
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 0.8f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glowPulse"
-    )
-
-    val ringRotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(10000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ringRotation"
-    )
 
     val contentAlpha by animateFloatAsState(
         targetValue = if (isVisible) 1f else 0f,
@@ -136,8 +111,6 @@ fun ProfileScreen(
 
     LaunchedEffect(Unit) {
         isVisible = true
-        delay(300)
-        avatarScale = 1f
     }
 
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -170,493 +143,265 @@ fun ProfileScreen(
             }
         }
 
+        val bgTransition = rememberInfiniteTransition(label = "bg")
+        val bgOffset1X by bgTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1000f,
+            animationSpec = infiniteRepeatable(animation = tween(15000, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+            label = "bgOffset1X"
+        )
+        val bgOffset1Y by bgTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1000f,
+            animationSpec = infiniteRepeatable(animation = tween(15000, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+            label = "bgOffset1Y"
+        )
+        
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            primaryColor.copy(alpha = 0.05f),
-                            Color.Transparent,
-                            Color.Transparent
-                        ),
-                        center = Offset(0f, 0f),
-                        radius = 1000f
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(primaryColor.copy(alpha = 0.15f), Color.Transparent),
+                            center = Offset(bgOffset1X, bgOffset1Y),
+                            radius = 600f
+                        )
                     )
-                )
+                }
         )
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(contentAlpha),
-            contentPadding = PaddingValues(bottom = 100.dp)
+            contentPadding = PaddingValues(bottom = 120.dp)
         ) {
             item {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = 24.dp)
                         .offset(y = contentOffset),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(modifier = Modifier.statusBarsPadding())
                     
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 24.dp, bottom = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        contentAlignment = Alignment.Center
                     ) {
-                        Spacer(modifier = Modifier.width(40.dp))
-
                         Text(
-                            text = "Profile",
+                            text = "Profil Saya",
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.onSurface,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = (-0.5).sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
-
-                        Spacer(modifier = Modifier.width(40.dp))
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(32.dp))
                     
                     Box(
                         modifier = Modifier
-                            .size(140.dp)
+                            .size(160.dp)
                             .scale(avatarScale),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(
-                            modifier = Modifier
-                                .size(160.dp)
-                                .rotate(ringRotation)
-                        ) {
-                            val dashCount = 24
-                            for (i in 0 until dashCount) {
-                                val angle = (i.toFloat() / dashCount) * 360f
-                                val radAngle = Math.toRadians(angle.toDouble())
-                                val radius = size.width / 2 - 5f
-                                val x = center.x + cos(radAngle).toFloat() * radius
-                                val y = center.y + sin(radAngle).toFloat() * radius
-
-                                drawCircle(
-                                    color = primaryColor.copy(
-                                        alpha = if (i % 3 == 0) glowPulse else glowPulse * 0.3f
-                                    ),
-                                    radius = if (i % 3 == 0) 3f else 1.5f,
-                                    center = Offset(x, y)
-                                )
-                            }
-
-                            drawCircle(
-                                color = primaryColor.copy(alpha = 0.1f),
-                                radius = size.width / 2 - 5f,
-                                center = center,
-                                style = Stroke(width = 1f)
+                        repeat(3) { i ->
+                            val ringPulse by infiniteTransition.animateFloat(
+                                initialValue = 1f,
+                                targetValue = 1.2f + (i * 0.1f),
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(2000 + i * 500, easing = FastOutSlowInEasing),
+                                    repeatMode = RepeatMode.Reverse
+                                ),
+                                label = "ringPulse$i"
                             )
-                        }
-
-                        for (i in 2 downTo 0) {
                             Box(
                                 modifier = Modifier
-                                    .size((110 + i * 15).dp)
-                                    .scale(glowPulse * (1f + i * 0.3f))
-                                    .blur((8 + i * 5).dp)
-                                    .background(
-                                        primaryColor.copy(alpha = glowPulse * (0.12f / (i + 1))),
-                                        CircleShape
-                                    )
+                                    .size(140.dp)
+                                    .scale(ringPulse)
+                                    .border(1.dp, primaryColor.copy(alpha = 0.1f / (i + 1)), CircleShape)
                             )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(120.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) { onEditField("photo") },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (!profileImageUri.isNullOrEmpty()) {
-                                AsyncImage(
-                                    model = profileImageUri,
-                                    contentDescription = "Profile Photo",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(CircleShape),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Default.Person,
-                                    null,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(28.dp),
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            }
                         }
 
                         Surface(
                             modifier = Modifier
-                                .size(32.dp)
-                                .align(Alignment.Center)
-                                .offset(y = 54.dp)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) { onEditField("photo") },
+                                .size(140.dp)
+                                .shadow(24.dp, CircleShape, spotColor = primaryColor),
                             shape = CircleShape,
-                            color = primaryColor,
-                            border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
-                            shadowElevation = 6.dp
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(4.dp, Brush.sweepGradient(listOf(primaryColor, Color.Transparent, primaryColor)))
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.CameraAlt,
-                                    null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = Color.White
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Surface(
-                        onClick = { onEditField("name") },
-                        color = Color.Transparent,
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = userName,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                letterSpacing = 1.sp
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                shape = CircleShape,
-                                color = primaryColor.copy(alpha = 0.2f),
-                                modifier = Modifier.size(28.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable { onEditField("photo") },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Default.Edit,
-                                        null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = primaryColor
+                                if (!profileImageUri.isNullOrEmpty()) {
+                                    AsyncImage(
+                                        model = profileImageUri,
+                                        contentDescription = "Profile Photo",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
                                     )
+                                } else {
+                                    Icon(
+                                        Icons.Default.Person,
+                                        null,
+                                        modifier = Modifier.size(64.dp),
+                                        tint = primaryColor.copy(alpha = 0.6f)
+                                    )
+                                }
+                                
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.1f)),
+                                    contentAlignment = Alignment.BottomCenter
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.padding(bottom = 8.dp),
+                                        color = Color.Black.copy(alpha = 0.5f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(
+                                            "EDIT",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
-                    Surface(
-                        onClick = { onEditField("email") },
-                        color = Color.Transparent,
-                        modifier = Modifier.padding(top = 0.dp),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onEditField("name") }
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = userEmail,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = userName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                letterSpacing = (-0.5).sp
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                Icons.Default.Edit,
-                                null,
-                                modifier = Modifier.size(12.dp),
-                                tint = primaryColor.copy(alpha = 0.4f)
-                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp), tint = primaryColor)
                         }
+
+                        Text(
+                            text = userEmail,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onEditField("email") }
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(36.dp))
+                    Spacer(modifier = Modifier.height(40.dp))
 
-                    Card(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f)
-                        ),
-                        shape = RoundedCornerShape(24.dp)
+                        shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(vertical = 24.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            ProfileStatCard(
-                                value = "${favoriteSongs.size}",
-                                label = "Favorites",
-                                icon = Icons.Default.Favorite,
-                                iconColor = Color(0xFFFF4081),
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            ProfileStatCard(
-                                value = "$albumsCount",
-                                label = "Albums",
-                                icon = Icons.Default.Album,
-                                iconColor = primaryColor,
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            ProfileStatCard(
-                                value = "$artistsCount",
-                                label = "Artists",
-                                icon = Icons.Default.Person,
-                                iconColor = Color(0xFF4CAF50),
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            ProfileStatCard(
-                                value = "${allSongs.size}",
-                                label = "Tracks",
-                                icon = Icons.Default.MusicNote,
-                                iconColor = Color(0xFFFF9800),
-                                modifier = Modifier.weight(1f)
-                            )
+                            ProfileStatItem("${favoriteSongs.size}", "Disukai", Icons.Default.Favorite, Color(0xFFFF4081))
+                            Box(modifier = Modifier.height(40.dp).width(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
+                            ProfileStatItem("$artistsCount", "Artis", Icons.Default.Person, Color(0xFF4CAF50))
+                            Box(modifier = Modifier.height(40.dp).width(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
+                            ProfileStatItem("${allSongs.size}", "Lagu", Icons.Default.MusicNote, Color(0xFFFF9800))
                         }
                     }
-                }
-            }
 
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(100.dp)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.8f),
-                            MaterialTheme.colorScheme.background
+                    Spacer(modifier = Modifier.height(32.dp))
+                    
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Lagu Favorit Baru",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                    )
-                )
-        )
-    }
-}
-
-@Composable
-fun ProfileHeader(
-    userName: String,
-    profileImageUri: String?,
-    isDownloading: Boolean = false,
-    onSettingsClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onNotificationClick: () -> Unit = {}
-) {
-    var isVisible by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        isVisible = true
-    }
-
-    val headerAlpha by animateFloatAsState(
-        targetValue = if (isVisible) 1f else 0f,
-        animationSpec = tween(800, easing = FastOutSlowInEasing),
-        label = "headerAlpha"
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(headerAlpha)
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .weight(1f)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { onProfileClick() }
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!profileImageUri.isNullOrEmpty()) {
-                    AsyncImage(
-                        model = profileImageUri,
-                        contentDescription = "Small Profile",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(16.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Icon(
-                        Icons.Default.Person,
-                        null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(12.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            Column {
-                Text(
-                    text = "Hello,",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = userName,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconButton(
-                onClick = onNotificationClick,
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), CircleShape)
-            ) {
-                BadgedBox(
-                    badge = {
-                        if (isDownloading) {
-                            Badge(containerColor = MaterialTheme.colorScheme.primary)
-                        }
+                        Text(
+                            text = "Lihat Semua",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = primaryColor,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { /* Navigate to favorites */ }
+                        )
                     }
-                ) {
-                    Icon(
-                        Icons.Default.Notifications,
-                        null,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        modifier = Modifier.size(22.dp)
-                    )
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
-
-            IconButton(
-                onClick = onSettingsClick,
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), CircleShape)
-            ) {
-                Icon(
-                    Icons.Default.Settings,
-                    null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    modifier = Modifier.size(22.dp)
-                )
+            
+            if (favoriteSongs.isEmpty()) {
+                item {
+                    FavoriteEmptyState(modifier = Modifier.fillParentMaxHeight(0.4f))
+                }
+            } else {
+                itemsIndexed(favoriteSongs.take(5)) { index, song ->
+                    ProfileAnimatedSongItem(
+                        song = song,
+                        index = index,
+                        onClick = { onSongClick(song) }
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun ProfileStatCard(
+fun ProfileStatItem(
     value: String,
     label: String,
     icon: ImageVector,
-    iconColor: Color,
-    modifier: Modifier = Modifier
+    iconColor: Color
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = iconColor.copy(alpha = 0.1f),
-            modifier = Modifier.size(36.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    icon,
-                    null,
-                    tint = iconColor,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = iconColor, modifier = Modifier.size(24.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.onSurface,
-            letterSpacing = 1.sp
-        )
-
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-            letterSpacing = 0.5.sp
-        )
-    }
-}
-
-@Composable
-fun ProfileStat(value: String, label: String) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            letterSpacing = 1.sp
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-            letterSpacing = 0.5.sp
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
     }
 }
@@ -664,36 +409,41 @@ fun ProfileStat(value: String, label: String) {
 @Composable
 fun FavoriteEmptyState(modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.Center
     ) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-            modifier = Modifier.size(80.dp)
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+            modifier = Modifier.size(100.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Default.FavoriteBorder,
+                    Icons.Default.Favorite,
                     null,
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                    modifier = Modifier.size(36.dp)
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                    modifier = Modifier.size(48.dp)
                 )
             }
         }
 
-        Text(
-            text = "No favorites yet",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-        )
+        Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Start discovering music and add songs to your favorites",
+            text = "Belum ada favorit",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "Mulai cari musik dan tambahkan ke favorit Anda",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(horizontal = 40.dp)
         )
     }
@@ -732,27 +482,10 @@ fun ProfileSongItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "scale"
-    )
-
     Card(
         modifier = modifier
-            .scale(scale)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) {
-                pressed = true
-                onClick()
-            },
+            .clickable { onClick() },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f)
         ),
@@ -794,7 +527,7 @@ fun ProfileSongItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = song.artist ?: "Unknown Artist",
+                    text = song.artist,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                     maxLines = 1,
@@ -802,30 +535,14 @@ fun ProfileSongItem(
                 )
             }
 
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                modifier = Modifier.size(36.dp)
-            ) {
-                IconButton(
-                    onClick = { },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+            IconButton(onClick = { onClick() }) {
+                Icon(
+                    Icons.Default.PlayArrow,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
             }
-        }
-    }
-
-    LaunchedEffect(pressed) {
-        if (pressed) {
-            delay(100)
-            pressed = false
         }
     }
 }

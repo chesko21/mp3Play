@@ -27,9 +27,17 @@ class YoutubeRepository(private val dataSource: YoutubeDataSource) {
         if (success) file else null
     }
 
-    suspend fun getTrendingMusic(): List<Song> = searchYoutube("trending music indonesia")
+    suspend fun getTrendingMusic(region: String = "Global"): List<Song> = searchYoutube("trending music $region")
     
-    suspend fun getRecentHits(): List<Song> = searchYoutube("lagu populer terbaru 2024")
+    suspend fun getRecentHits(region: String = "Global"): List<Song> = searchYoutube("top hits 2024 $region")
+
+    suspend fun getNewReleases(region: String = "Global"): List<Song> = searchYoutube("new releases music $region")
+
+    suspend fun getTopCharts(region: String = "Global"): List<Song> = searchYoutube("top charts $region")
+
+    suspend fun getIndoHits(region: String = "Global"): List<Song> = searchYoutube("top 50 music $region")
+
+    suspend fun getChillHits(): List<Song> = searchYoutube("lofi hip hop radio")
 
     suspend fun searchYoutube(query: String): List<Song> = withContext(Dispatchers.IO) {
         val songList = mutableListOf<Song>()
@@ -37,61 +45,92 @@ class YoutubeRepository(private val dataSource: YoutubeDataSource) {
             val encodedQuery = java.net.URLEncoder.encode(query, "UTF-8")
             val searchUrl = "https://www.youtube.com/results?search_query=$encodedQuery"
             val doc = Jsoup.connect(searchUrl)
-                .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36")
-                .header("Accept-Language", "en-US,en;q=0.9")
+                .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36")
+                .header("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7")
+                .timeout(20000)
                 .get()
 
             val html = doc.html()
-            val videoBlockPattern = Pattern.compile("\\{\"videoRenderer\":\\{\"videoId\":\"([^\"]+)\".*?\"title\":\\{(?:\"runs\":\\[\\{\"text\":\"([^\"]+)\"\\}\\]|\"simpleText\":\"([^\"]+)\"\\}).*?\"lengthText\":\\{(?:\"accessibility\":\\{\"accessibilityData\":\\{\"label\":\"[^\"]+\"\\}\\},)?\"simpleText\":\"([^\"]+)\"\\}")
-            val matcher = videoBlockPattern.matcher(html)
-
             val addedIds = mutableSetOf<String>()
-            while (matcher.find() && songList.size < 500) {
-                val videoId = matcher.group(1) ?: continue
-                val title = matcher.group(2) ?: matcher.group(3) ?: "YouTube Video"
-                val durationStr = matcher.group(4) ?: "0:00"
-                
-                if (addedIds.contains(videoId)) continue
-                addedIds.add(videoId)
 
-                val durationMs = parseDuration(durationStr)
-                val id = videoId.hashCode().toLong()
-                val videoUrl = "https://www.youtube.com/watch?v=$videoId"
-                val thumbUrl = "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
+            val dataPattern = Pattern.compile("var ytInitialData = (\\{.*?\\});")
+            val dataMatcher = dataPattern.matcher(html)
+            
+            if (dataMatcher.find()) {
+                val jsonData = dataMatcher.group(1) ?: ""
 
-                songList.add(
-                    Song(
-                        id = id,
-                        title = title.replace("\\u0026", "&"),
-                        artist = "YouTube Music",
-                        album = "YouTube",
-                        data = videoUrl,
-                        duration = durationMs,
-                        albumId = -1,
-                        uri = Uri.parse(videoUrl),
-                        albumArtUri = Uri.parse(thumbUrl)
+                val channelPattern = Pattern.compile("\"channelRenderer\":\\{\"channelId\":\"([^\"]+)\".*?\"title\":\\{\"simpleText\":\"([^\"]+)\"\\}.*?\"thumbnail\":\\{\"thumbnails\":\\[\\{\"url\":\"([^\"]+)\"")
+                val channelMatcher = channelPattern.matcher(jsonData)
+                while (channelMatcher.find() && songList.size < 5) {
+                    val channelId = channelMatcher.group(1) ?: continue
+                    if (addedIds.contains(channelId)) continue
+                    
+                    val title = channelMatcher.group(2) ?: "Artist"
+                    val thumbUrl = channelMatcher.group(3)?.startsWith("//")?.let { "https:$it" } ?: channelMatcher.group(3)
+                    addedIds.add(channelId)
+
+                    songList.add(
+                        Song(
+                            id = channelId.hashCode().toLong(),
+                            title = title.replace("\\u0026", "&").trim(),
+                            artist = "Artis",
+                            album = "YouTube",
+                            data = "https://www.youtube.com/channel/$channelId",
+                            duration = 0,
+                            albumId = -2L, // TAG FOR ARTIST
+                            uri = Uri.parse("https://www.youtube.com/channel/$channelId"),
+                            albumArtUri = Uri.parse(thumbUrl)
+                        )
                     )
-                )
+                }
+
+                val videoPattern = Pattern.compile("\"videoId\":\"([^\"]+)\".*?\"title\":\\{\"runs\":\\[\\{\"text\":\"([^\"]+)\"\\}\\].*?\"longBylineText\":\\{\"runs\":\\[\\{\"text\":\"([^\"]+)\"")
+                val videoMatcher = videoPattern.matcher(jsonData)
+                
+                while (videoMatcher.find() && songList.size < 60) {
+                    val videoId = videoMatcher.group(1) ?: continue
+                    if (addedIds.contains(videoId)) continue
+                    
+                    val title = videoMatcher.group(2) ?: "YouTube Video"
+                    val artist = videoMatcher.group(3) ?: "YouTube"
+                    addedIds.add(videoId)
+
+                    val videoUrl = "https://www.youtube.com/watch?v=$videoId"
+                    val thumbUrl = "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
+
+                    songList.add(
+                        Song(
+                            id = videoId.hashCode().toLong(),
+                            title = title.replace("\\u0026", "&").trim(),
+                            artist = artist.replace("\\u0026", "&").trim(),
+                            album = "YouTube",
+                            data = videoUrl,
+                            duration = 0,
+                            albumId = -1,
+                            uri = Uri.parse(videoUrl),
+                            albumArtUri = Uri.parse(thumbUrl)
+                        )
+                    )
+                }
+            }
+
+            if (songList.isEmpty()) {
+                val pattern = Pattern.compile("\"videoId\":\"([^\"]+)\".*?\"title\":\\{\"runs\":\\[\\{\"text\":\"([^\"]+)\"")
+                val matcher = pattern.matcher(html)
+                while (matcher.find() && songList.size < 60) {
+                    val videoId = matcher.group(1) ?: continue
+                    if (addedIds.contains(videoId)) continue
+                    val title = matcher.group(2) ?: "YouTube Video"
+                    addedIds.add(videoId)
+                    val videoUrl = "https://www.youtube.com/watch?v=$videoId"
+                    val thumbUrl = "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
+                    songList.add(Song(videoId.hashCode().toLong(), title.replace("\\u0026", "&").trim(), "YouTube", "YouTube", videoUrl, 0, -1, Uri.parse(videoUrl), Uri.parse(thumbUrl)))
+                }
             }
         } catch (e: Exception) {
-            Log.e("YoutubeRepository", "Search error: ${e.message}")
+            Log.e("YoutubeRepository", "Search error for $query: ${e.message}")
         }
         return@withContext songList
-    }
-
-    private fun parseDuration(durationStr: String): Long {
-        try {
-            val parts = durationStr.split(":")
-            var seconds = 0L
-            if (parts.size == 2) {
-                seconds = parts[0].toLong() * 60 + parts[1].toLong()
-            } else if (parts.size == 3) {
-                seconds = parts[0].toLong() * 3600 + parts[1].toLong() * 60 + parts[2].toLong()
-            }
-            return seconds * 1000
-        } catch (e: Exception) {
-            return 0
-        }
     }
 
     suspend fun getDirectAudioUrl(videoId: String): String? {
