@@ -1,13 +1,10 @@
 package com.chesko.mp3play.ui
 
-import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,14 +18,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,6 +30,7 @@ import com.chesko.mp3play.ui.theme.MusicAccentPurple
 import kotlinx.coroutines.delay
 import kotlin.math.*
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 data class SettingParticle(
     val x: Float,
@@ -118,7 +112,7 @@ fun SettingsScreen(
                     alpha = particle.alpha + sin(wavePhase * PI / 180f).toFloat() * 0.1f
                 )
             }
-            delay(16)
+            delay(16.milliseconds)
         }
     }
 
@@ -610,11 +604,11 @@ fun EnhancedSettingItem(
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = when {
-                        iconBackgroundColor == MusicAccentPurple.copy(alpha = 0.2f) -> MusicAccentPurple
-                        iconBackgroundColor == Color(0xFF4CAF50).copy(alpha = 0.2f) -> Color(0xFF4CAF50)
-                        iconBackgroundColor == Color(0xFF9C27B0).copy(alpha = 0.2f) -> Color(0xFF9C27B0)
-                        iconBackgroundColor == Color(0xFFFF9800).copy(alpha = 0.2f) -> Color(0xFFFF9800)
+                    tint = when (iconBackgroundColor) {
+                        MusicAccentPurple.copy(alpha = 0.2f) -> MusicAccentPurple
+                        Color(0xFF4CAF50).copy(alpha = 0.2f) -> Color(0xFF4CAF50)
+                        Color(0xFF9C27B0).copy(alpha = 0.2f) -> Color(0xFF9C27B0)
+                        Color(0xFFFF9800).copy(alpha = 0.2f) -> Color(0xFFFF9800)
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                     modifier = Modifier.size(24.dp)
@@ -649,7 +643,7 @@ fun EnhancedSettingItem(
 
     LaunchedEffect(pressed) {
         if (pressed) {
-            delay(100)
+            delay(100.milliseconds)
             pressed = false
         }
     }
@@ -661,7 +655,7 @@ fun AnimatedSwitch(
     isDarkMode: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    var switchScale by remember { mutableStateOf(1f) }
+    var switchScale by remember { mutableFloatStateOf(1f) }
 
     Switch(
         checked = checked,

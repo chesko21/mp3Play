@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.widget.RemoteViews
 import androidx.media3.common.MediaMetadata
@@ -15,7 +14,6 @@ import androidx.media3.session.SessionToken
 import coil.ImageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
-import com.chesko.mp3play.R
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,8 +44,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
                     ACTION_NEXT -> controller.seekToNext()
                     ACTION_PREV -> controller.seekToPrevious()
                 }
-                // Widget will be updated via PlaybackService's listener or manual broadcast
-            }, MoreExecutors.directExecutor())
+             }, MoreExecutors.directExecutor())
         }
     }
 
@@ -63,12 +60,8 @@ class MusicWidgetProvider : AppWidgetProvider() {
             if (metadata != null) {
                 views.setTextViewText(R.id.widget_title, metadata.title ?: "Unknown Title")
                 views.setTextViewText(R.id.widget_artist, metadata.artist ?: "Unknown Artist")
-                
-                // Set play/pause icon
-                views.setImageViewResource(R.id.widget_play_pause, 
+                views.setImageViewResource(R.id.widget_play_pause,
                     if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
-
-                // Load album art if available
                 metadata.artworkUri?.let { uri ->
                     CoroutineScope(Dispatchers.IO).launch {
                         val loader = ImageLoader(context)
@@ -95,12 +88,10 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 views.setImageViewResource(R.id.widget_album_art, R.drawable.ic_music_splash)
             }
 
-            // PendingIntents for buttons
             views.setOnClickPendingIntent(R.id.widget_play_pause, getPendingIntent(context, ACTION_PLAY_PAUSE))
             views.setOnClickPendingIntent(R.id.widget_next, getPendingIntent(context, ACTION_NEXT))
             views.setOnClickPendingIntent(R.id.widget_prev, getPendingIntent(context, ACTION_PREV))
 
-            // Open app on click
             val intent = Intent(context, MainActivity::class.java).apply {
                 putExtra("NAV_TARGET", "PLAYER")
             }

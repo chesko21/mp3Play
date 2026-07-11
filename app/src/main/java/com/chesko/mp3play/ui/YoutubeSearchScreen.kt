@@ -8,14 +8,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,13 +49,13 @@ fun YoutubeSearchScreen(
     onSongClick: (Song) -> Unit,
     onPlayListClick: (List<Song>, Int) -> Unit = { _, _ -> }
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     val youtubeResults by viewModel.youtubeSearchResults.collectAsState()
     val isSearching by viewModel.isSearchingYoutube
     val downloadingSongs = viewModel.downloadingSongs
     val downloadProgress = viewModel.downloadProgress
     val currentSong by viewModel.currentSong
-    val isPlaying by viewModel.isPlaying
     
     var songToDelete by remember { mutableStateOf<Song?>(null) }
     
@@ -102,43 +103,60 @@ fun YoutubeSearchScreen(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp),
-                            shape = RoundedCornerShape(24.dp),
+                                .height(52.dp),
+                            shape = RoundedCornerShape(26.dp),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                         ) {
-                            TextField(
+                            val interactionSource = remember { MutableInteractionSource() }
+                            BasicTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                placeholder = {
-                                    Text(
-                                        stringResource(R.string.search_hint),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                                modifier = Modifier.fillMaxSize(),
+                                textStyle = TextStyle(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 16.sp
                                 ),
-                                leadingIcon = {
-                                    Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                                },
-                                trailingIcon = {
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Rounded.Close, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                                        }
-                                    }
-                                },
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { viewModel.searchYoutube(searchQuery) })
+                                keyboardActions = KeyboardActions(onSearch = { viewModel.searchYoutube(searchQuery) }),
+                                interactionSource = interactionSource,
+                                decorationBox = { innerTextField ->
+                                    TextFieldDefaults.DecorationBox(
+                                        value = searchQuery,
+                                        innerTextField = innerTextField,
+                                        enabled = true,
+                                        singleLine = true,
+                                        visualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+                                        interactionSource = interactionSource,
+                                        placeholder = {
+                                            Text(
+                                                stringResource(R.string.search_hint),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                        },
+                                        trailingIcon = {
+                                            if (searchQuery.isNotEmpty()) {
+                                                IconButton(onClick = { searchQuery = "" }) {
+                                                    Icon(Icons.Rounded.Close, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                                }
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(26.dp),
+                                        colors = TextFieldDefaults.colors(
+                                            focusedContainerColor = Color.Transparent,
+                                            unfocusedContainerColor = Color.Transparent,
+                                            focusedIndicatorColor = Color.Transparent,
+                                            unfocusedIndicatorColor = Color.Transparent,
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+                                    )
+                                }
                             )
                         }
                     }
@@ -176,7 +194,6 @@ fun YoutubeSearchScreen(
                             TopArtistCard(
                                 artist = topArtist,
                                 searchResults = searchResults,
-                                viewModel = viewModel,
                                 onSongClick = onSongClick,
                                 onPlayListClick = onPlayListClick
                             )
@@ -205,6 +222,11 @@ fun YoutubeSearchScreen(
                             },
                             onDelete = {
                                 songToDelete = song
+                            },
+                            onPlayNext = { viewModel.playNext(song) },
+                            onAddToPlaylist = { 
+                                viewModel.toggleFavorite(song)
+                                android.widget.Toast.makeText(context, if (song.isFavorite) "Removed from favorites" else "Added to favorites", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
@@ -335,7 +357,6 @@ fun EmptyStateSearch(query: String) {
 fun TopArtistCard(
     artist: Song,
     searchResults: List<Song>,
-    viewModel: MusicViewModel,
     onSongClick: (Song) -> Unit,
     onPlayListClick: (List<Song>, Int) -> Unit = { _, _ -> }
 ) {
@@ -437,9 +458,13 @@ fun YoutubeResultItem(
     isCurrent: Boolean = false,
     onDownload: () -> Unit,
     onPlay: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToPlaylist: () -> Unit
 ) {
     val isArtist = song.albumId == -2L
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showMenu by remember { mutableStateOf(false) }
     
     Surface(
         modifier = Modifier
@@ -486,20 +511,83 @@ fun YoutubeResultItem(
             }
 
             if (!isArtist) {
-                IconButton(onClick = if (isDownloaded) onDelete else onDownload) {
-                    if (isDownloading) {
-                        CircularProgressIndicator(
-                            progress = { downloadProgress },
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            if (isDownloaded) Icons.Rounded.Delete else Icons.Default.Download,
-                            null,
-                            tint = if (isDownloaded) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
-                            modifier = Modifier.size(20.dp)
-                        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = if (isDownloaded) onDelete else onDownload) {
+                        if (isDownloading) {
+                            CircularProgressIndicator(
+                                progress = { downloadProgress },
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                if (isDownloaded) Icons.Rounded.Delete else Icons.Default.Download,
+                                null,
+                                tint = if (isDownloaded) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.play_next), style = MaterialTheme.typography.bodyMedium) },
+                                onClick = { showMenu = false; onPlayNext() },
+                                leadingIcon = { 
+                                    Icon(
+                                        if (isCurrent) Icons.Default.Done else Icons.Default.PlayArrow, 
+                                        null, 
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (isCurrent) MusicAccentPurple else MaterialTheme.colorScheme.onSurface
+                                    ) 
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.add_to_playlist), style = MaterialTheme.typography.bodyMedium) },
+                                onClick = { showMenu = false; onAddToPlaylist() },
+                                leadingIcon = { 
+                                    Icon(
+                                        if (song.isFavorite) Icons.Default.Done else Icons.Default.PlaylistAdd,
+                                        null, 
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (song.isFavorite) MusicAccentPurple else MaterialTheme.colorScheme.onSurface
+                                    ) 
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share), style = MaterialTheme.typography.bodyMedium) },
+                                onClick = { 
+                                    showMenu = false
+                                    val shareUrl = if (song.data.contains("youtube.com") || song.data.contains("youtu.be")) {
+                                        song.data
+                                    } else {
+                                        "https://www.youtube.com/watch?v=${song.id}"
+                                    }
+                                    
+                                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_TEXT, "Check out this song: ${song.title} by ${song.artist}\n$shareUrl")
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(shareIntent, "Share song"))
+                                },
+                                leadingIcon = { Icon(Icons.Default.Share, null, modifier = Modifier.size(20.dp)) }
+                            )
+                        }
                     }
                 }
             }

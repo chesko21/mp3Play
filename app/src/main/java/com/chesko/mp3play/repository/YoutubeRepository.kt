@@ -1,6 +1,6 @@
 package com.chesko.mp3play.repository
 
-import android.net.Uri
+import androidx.core.net.toUri
 import android.util.Log
 import com.chesko.mp3play.data.YoutubeDataSource
 import com.chesko.mp3play.model.Song
@@ -37,20 +37,25 @@ class YoutubeRepository(private val dataSource: YoutubeDataSource) {
 
     suspend fun getIndoHits(region: String = "Global"): List<Song> = searchYoutube("top 50 music $region")
 
-    suspend fun getChillHits(): List<Song> = searchYoutube("lofi hip hop radio")
+    suspend fun getChillHits(): List<Song> = searchYoutube("late night chill music")
+
+    suspend fun getDeepFocus(): List<Song> = searchYoutube("deep focus studying music instrumental")
+
+    suspend fun getPowerMix(): List<Song> = searchYoutube("power mix energy music workout")
 
     suspend fun searchYoutube(query: String): List<Song> = withContext(Dispatchers.IO) {
         val songList = mutableListOf<Song>()
         try {
             val encodedQuery = java.net.URLEncoder.encode(query, "UTF-8")
             val searchUrl = "https://www.youtube.com/results?search_query=$encodedQuery"
-            val doc = Jsoup.connect(searchUrl)
+
+            val html = Jsoup.connect(searchUrl)
                 .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36")
                 .header("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7")
-                .timeout(20000)
-                .get()
+                .timeout(10000)
+                .execute()
+                .body()
 
-            val html = doc.html()
             val addedIds = mutableSetOf<String>()
 
             val dataPattern = Pattern.compile("var ytInitialData = (\\{.*?\\});")
@@ -77,14 +82,14 @@ class YoutubeRepository(private val dataSource: YoutubeDataSource) {
                             album = "YouTube",
                             data = "https://www.youtube.com/channel/$channelId",
                             duration = 0,
-                            albumId = -2L, // TAG FOR ARTIST
-                            uri = Uri.parse("https://www.youtube.com/channel/$channelId"),
-                            albumArtUri = Uri.parse(thumbUrl)
+                            albumId = -2L,
+                            uri = "https://www.youtube.com/channel/$channelId".toUri(),
+                            albumArtUri = thumbUrl?.toUri()
                         )
                     )
                 }
 
-                val videoPattern = Pattern.compile("\"videoId\":\"([^\"]+)\".*?\"title\":\\{\"runs\":\\[\\{\"text\":\"([^\"]+)\"\\}\\].*?\"longBylineText\":\\{\"runs\":\\[\\{\"text\":\"([^\"]+)\"")
+                val videoPattern = Pattern.compile("\"videoId\":\"([^\"]+)\".*?\"title\":\\{\"runs\":\\[\\{\"text\":\"([^\"]+)\"\\}].*?\"longBylineText\":\\{\"runs\":\\[\\{\"text\":\"([^\"]+)\"")
                 val videoMatcher = videoPattern.matcher(jsonData)
                 
                 while (videoMatcher.find() && songList.size < 60) {
@@ -107,8 +112,8 @@ class YoutubeRepository(private val dataSource: YoutubeDataSource) {
                             data = videoUrl,
                             duration = 0,
                             albumId = -1,
-                            uri = Uri.parse(videoUrl),
-                            albumArtUri = Uri.parse(thumbUrl)
+                            uri = videoUrl.toUri(),
+                            albumArtUri = thumbUrl.toUri()
                         )
                     )
                 }
@@ -124,7 +129,7 @@ class YoutubeRepository(private val dataSource: YoutubeDataSource) {
                     addedIds.add(videoId)
                     val videoUrl = "https://www.youtube.com/watch?v=$videoId"
                     val thumbUrl = "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
-                    songList.add(Song(videoId.hashCode().toLong(), title.replace("\\u0026", "&").trim(), "YouTube", "YouTube", videoUrl, 0, -1, Uri.parse(videoUrl), Uri.parse(thumbUrl)))
+                    songList.add(Song(videoId.hashCode().toLong(), title.replace("\\u0026", "&").trim(), "YouTube", "YouTube", videoUrl, 0, -1, videoUrl.toUri(), thumbUrl.toUri()))
                 }
             }
         } catch (e: Exception) {

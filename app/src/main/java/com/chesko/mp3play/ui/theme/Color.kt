@@ -13,5 +13,4 @@ val MusicOnBackground = Color(0xFFDAE2FD)
 val MusicOnSurface = Color(0xFFDAE2FD)
 val MusicTextSecondary = Color(0xFFCFC2D6)
 
-val GlassWhite = Color.White.copy(alpha = 0.1f)
 val GlassBorder = Color.White.copy(alpha = 0.15f)

@@ -1,7 +1,6 @@
 package com.chesko.mp3play.ui
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,36 +14,28 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.*
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,15 +46,10 @@ import com.chesko.mp3play.model.Song
 import com.chesko.mp3play.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
-import kotlin.math.*
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class Screen {
-    Home, Library, Profile, Settings, Lyrics, Equalizer, YoutubeSearch
-}
-
-enum class LibraryFilter {
-    All, Favorites, Alphabetical
+    Home, Library, Profile, Settings, Equalizer, YoutubeSearch
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,8 +65,16 @@ fun MusicPlayerApp(
     val isPlaying by viewModel.isPlaying
     val isSearchingDiscovery by viewModel.isSearchingDiscovery
     val profileImageUri by viewModel.profileImageUri
-    val isDarkMode by viewModel.isDarkMode
-    val favoritesLastUpdated by viewModel.favoritesLastUpdated
+    val trendingSongs by viewModel.trendingSongs.collectAsState()
+    val recentHits by viewModel.recentHits.collectAsState()
+    val newReleases by viewModel.newReleases.collectAsState()
+    val topCharts by viewModel.topCharts.collectAsState()
+    val indoHits by viewModel.indoHits.collectAsState()
+    val chillHits by viewModel.chillHits.collectAsState()
+    val powerMixSongs by viewModel.powerMixSongs.collectAsState()
+    val deepFocusSongs by viewModel.deepFocusSongs.collectAsState()
+    val recentlyPlayed by viewModel.recentlyPlayedSongs.collectAsState()
+    val recommendedSongs by viewModel.recommendedSongs.collectAsState()
 
     val context = LocalContext.current
     var showPlayerFull by remember { mutableStateOf(false) }
@@ -94,7 +88,6 @@ fun MusicPlayerApp(
 
     val currentPhotoUri = rememberUpdatedState(profileImageUri)
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         viewModel.eventMessage.collectLatest { message ->
@@ -132,7 +125,7 @@ fun MusicPlayerApp(
         onResult = { uri ->
             uri?.let {
                 try {
-                    val contentResolver = viewModel.getApplication().contentResolver
+                    val contentResolver = viewModel.getAppContext().contentResolver
                     val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION
                     contentResolver.takePersistableUriPermission(it, takeFlags)
                 } catch (e: Exception) {
@@ -148,7 +141,7 @@ fun MusicPlayerApp(
         onResult = { uri ->
             uri?.let {
                 try {
-                    val contentResolver = viewModel.getApplication().contentResolver
+                    val contentResolver = viewModel.getAppContext().contentResolver
                     contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     
                     val docId = DocumentsContract.getTreeDocumentId(it)
@@ -165,33 +158,23 @@ fun MusicPlayerApp(
     var debouncedSearchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(searchQuery) {
-        delay(300)
+        delay(300.milliseconds)
         debouncedSearchQuery = searchQuery
     }
 
-    var libraryFilter by remember { mutableStateOf(LibraryFilter.All) }
-    
-    val filteredLibrarySongs by remember(songs, libraryFilter, debouncedSearchQuery) {
-        derivedStateOf {
-            val filtered = when (libraryFilter) {
-                LibraryFilter.All -> songs
-                LibraryFilter.Favorites -> songs.filter { it.isFavorite }
-                LibraryFilter.Alphabetical -> songs.sortedBy { it.title }
-            }
-            if (debouncedSearchQuery.isEmpty()) {
-                filtered
-            } else {
-                filtered.filter {
-                    it.title.contains(debouncedSearchQuery, ignoreCase = true) ||
-                            it.artist.contains(debouncedSearchQuery, ignoreCase = true)
-                }
-            }
+    var isMiniPlayerVisible by remember { mutableStateOf(true) }
+    var miniPlayerAutoHidden by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isPlaying, isMiniPlayerVisible) {
+        if (isPlaying && isMiniPlayerVisible) {
+            delay(5000)
+            miniPlayerAutoHidden = true
+            isMiniPlayerVisible = false
         }
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val isDark = isDarkMode
     val accentGlow = MusicAccentPurple
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -240,28 +223,79 @@ fun MusicPlayerApp(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            floatingActionButton = {
+                if (!isMiniPlayerVisible && lastPlayedSong != null) {
+                    FloatingActionButton(
+                        onClick = { 
+                            isMiniPlayerVisible = true
+                            miniPlayerAutoHidden = false
+                        },
+                        containerColor = MusicAccentPurple.copy(alpha = 0.7f),
+                        contentColor = Color.White,
+                        shape = CircleShape,
+                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp),
+                        modifier = Modifier
+                            .padding(bottom = 56.dp, end = 8.dp)
+                            .size(44.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.MusicNote, 
+                            contentDescription = "Show Player",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            },
             bottomBar = {
                 Column {
                     AnimatedVisibility(
-                        visible = lastPlayedSong != null,
+                        visible = isMiniPlayerVisible && lastPlayedSong != null,
                         enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
                     ) {
                         lastPlayedSong?.let { song ->
-                            PlayerBottomBar(
-                                song = song,
-                                isPlaying = isPlaying,
-                                onPlayPause = { viewModel.togglePlayPause() },
-                                onSkipNext = { viewModel.skipNext() },
-                                onClose = { viewModel.stopAndClosePlayer() },
-                                onClick = { showPlayerFull = true }
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                confirmValueChange = {
+                                    if (it == SwipeToDismissBoxValue.StartToEnd || it == SwipeToDismissBoxValue.EndToStart) {
+                                        isMiniPlayerVisible = false
+                                        miniPlayerAutoHidden = false
+                                        true
+                                    } else false
+                                }
+                            )
+
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                backgroundContent = { Box(Modifier.fillMaxSize()) },
+                                content = {
+                                    PlayerBottomBar(
+                                        song = song,
+                                        isPlaying = isPlaying,
+                                        onPlayPause = { 
+                                            viewModel.togglePlayPause()
+                                            miniPlayerAutoHidden = false
+                                        },
+                                        onSkipNext = { 
+                                            viewModel.skipNext()
+                                            miniPlayerAutoHidden = false
+                                        },
+                                        onClose = { viewModel.stopAndClosePlayer() },
+                                        onClick = { showPlayerFull = true }
+                                    )
+                                }
                             )
                         }
                     }
 
                     MusicBottomNavigation(
                         currentScreen = currentScreen,
-                        onScreenSelected = { currentScreen = it }
+                        onScreenSelected = { 
+                            currentScreen = it
+                            if (miniPlayerAutoHidden) {
+                                isMiniPlayerVisible = true
+                                miniPlayerAutoHidden = false
+                            }
+                        }
                     )
                 }
             }
@@ -276,27 +310,26 @@ fun MusicPlayerApp(
                 ) { screen ->
                     when (screen) {
                         Screen.Home -> {
-                            val trendingSongs by viewModel.trendingSongs.collectAsState()
-                            val recentHits by viewModel.recentHits.collectAsState()
-                            val newReleases by viewModel.newReleases.collectAsState()
-                            val topCharts by viewModel.topCharts.collectAsState()
-                            val indoHits by viewModel.indoHits.collectAsState()
-                            val chillHits by viewModel.chillHits.collectAsState()
-                            
                             HomeScreen(
+                                powerMixSongs = powerMixSongs,
+                                deepFocusSongs = deepFocusSongs,
+                                chillHits = chillHits,
                                 trendingSongs = trendingSongs,
                                 recentHits = recentHits,
                                 newReleases = newReleases,
                                 topCharts = topCharts,
                                 indoHits = indoHits,
-                                chillHits = chillHits,
                                 currentSongId = currentSong?.id,
-                                onSongClick = { 
-                                    viewModel.playSong(it)
-                                    showPlayerFull = true
-                                },
                                 onPlayListClick = { list, index ->
                                     viewModel.playSearchList(list, index)
+                                    showPlayerFull = true
+                                },
+                                onPlayAll = { list ->
+                                    viewModel.playAll(list, false)
+                                    showPlayerFull = true
+                                },
+                                onMixAll = { list ->
+                                    viewModel.playAll(list, true)
                                     showPlayerFull = true
                                 },
                                 onPlayNext = { viewModel.playNext(it) },
@@ -321,7 +354,6 @@ fun MusicPlayerApp(
                             )
                         }
                         Screen.Library -> {
-                            val recentlyPlayed by viewModel.recentlyPlayedSongs.collectAsState()
                             LibraryScreen(
                                 viewModel = viewModel,
                                 songs = songs,
@@ -347,47 +379,43 @@ fun MusicPlayerApp(
                             )
                             SideEffect { libraryInitialFilter = null }
                         }
-                        Screen.Profile -> ProfileScreen(
-                            allSongs = songs,
-                            userName = viewModel.userName.value,
-                            userEmail = viewModel.userEmail.value,
-                            profileImageUri = currentPhotoUri.value,
-                            onSongClick = { 
-                                viewModel.playSong(it)
-                                showPlayerFull = true
-                            },
-                            onEditField = { type ->
-                                if (type == "photo") {
-                                    photoPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
-                                } else {
-                                    editType = type
-                                    newName = viewModel.userName.value
-                                    newEmail = viewModel.userEmail.value
-                                    showEditProfile = true
+                        Screen.Profile -> {
+                            val allKnownSongs = (songs + recentlyPlayed + powerMixSongs + trendingSongs + recentHits + newReleases + topCharts + indoHits + chillHits + deepFocusSongs + recommendedSongs).distinctBy { it.id }
+                            val favoriteSongs = allKnownSongs.filter { it.isFavorite }
+                            ProfileScreen(
+                                localSongsCount = songs.size,
+                                favoriteSongs = favoriteSongs,
+                                userName = viewModel.userName.value,
+                                userEmail = viewModel.userEmail.value,
+                                profileImageUri = currentPhotoUri.value,
+                                onSongClick = { 
+                                    viewModel.playSong(it)
+                                    showPlayerFull = true
+                                },
+                                onEditField = { type ->
+                                    if (type == "photo") {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    } else {
+                                        editType = type
+                                        newName = viewModel.userName.value
+                                        newEmail = viewModel.userEmail.value
+                                        showEditProfile = true
+                                    }
+                                },
+                                onNavigateToLibrary = { filter ->
+                                    libraryInitialFilter = filter
+                                    currentScreen = Screen.Library
                                 }
-                            }
-                        )
+                            )
+                        }
                         Screen.Settings -> SettingsScreen(
                             viewModel = viewModel,
                             onOpenEqualizer = { currentScreen = Screen.Equalizer },
                             onPickFolder = { folderPickerLauncher.launch(null) },
                             onBack = { currentScreen = Screen.Home }
                         )
-                        Screen.Lyrics -> {
-                            LaunchedEffect(currentSong) {
-                                currentSong?.let { viewModel.fetchLyrics(it) }
-                            }
-                            LyricsScreen(
-                                currentSong = currentSong,
-                                lyrics = viewModel.lyrics.value,
-                                onBack = { currentScreen = Screen.Home },
-                                onSaveLyrics = { newLyrics ->
-                                    currentSong?.let { viewModel.saveCustomLyrics(it, newLyrics) }
-                                }
-                            )
-                        }
                         Screen.Equalizer -> EqualizerScreen(
                             viewModel = viewModel,
                             onBack = { currentScreen = Screen.Settings }
@@ -445,20 +473,13 @@ fun MusicPlayerApp(
                             onToggleFavorite = { viewModel.toggleFavorite(it) },
                             onSetSleepTimer = { viewModel.setSleepTimer(it) },
                             onDismiss = { showPlayerFull = false },
-                        onViewAlbum = { song ->
-                            libraryInitialFilter = "Albums"
-                            searchQuery = song.artist 
-                            currentScreen = Screen.Library
-                            showPlayerFull = false
-                        },
                         onAddToPlaylist = { song ->
                             viewModel.toggleFavorite(song)
                             Toast.makeText(context, if (song.isFavorite) "Removed from Playlist" else "Added to Playlist", Toast.LENGTH_SHORT).show()
                         },
-                        onToggleLyrics = {
-                            viewModel.fetchLyrics(currentSong!!)
-                            currentScreen = Screen.Lyrics
+                        onOpenEqualizer = {
                             showPlayerFull = false
+                            currentScreen = Screen.Equalizer
                         }
                     )
                 }
@@ -537,7 +558,7 @@ fun MusicBottomNavigation(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, bottom = 20.dp, top = 4.dp)
+            .padding(start = 24.dp, end = 24.dp, bottom = 8.dp, top = 4.dp)
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
@@ -679,15 +700,18 @@ fun VibeTopBar(
 
 @Composable
 fun HomeScreen(
+    powerMixSongs: List<Song> = emptyList(),
+    deepFocusSongs: List<Song> = emptyList(),
+    chillHits: List<Song> = emptyList(),
     trendingSongs: List<Song> = emptyList(),
     recentHits: List<Song> = emptyList(),
     newReleases: List<Song> = emptyList(),
     topCharts: List<Song> = emptyList(),
     indoHits: List<Song> = emptyList(),
-    chillHits: List<Song> = emptyList(),
     currentSongId: Long?,
-    onSongClick: (Song) -> Unit,
     onPlayListClick: (List<Song>, Int) -> Unit = { _, _ -> },
+    onPlayAll: (List<Song>) -> Unit = {},
+    onMixAll: (List<Song>) -> Unit = {},
     onPlayNext: (Song) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
     userName: String,
@@ -699,7 +723,6 @@ fun HomeScreen(
     onSeeAll: (String) -> Unit = {},
     isLoading: Boolean = false
 ) {
-    val context = LocalContext.current
     val trendingTitle = stringResource(R.string.section_trending)
     val hitsTitle = stringResource(R.string.section_hits)
     val chillTitle = stringResource(R.string.section_chill)
@@ -788,10 +811,22 @@ fun HomeScreen(
                         title = trendingTitle,
                         songs = trendingSongs,
                         onPlayListClick = onPlayListClick,
-                        onSongClick = onSongClick,
+                        onPlayAllClick = onPlayAll,
+                        onMixClick = onMixAll,
                         onSeeAllClick = { onSeeAll(trendingTitle) }
                     )
                 }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                PlaylistGrid(
+                    powerMixSongs = powerMixSongs,
+                    deepFocusSongs = deepFocusSongs,
+                    chillHits = chillHits,
+                    onPlaylistClick = onSeeAll
+                )
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             if (recentHits.isNotEmpty()) {
@@ -800,7 +835,8 @@ fun HomeScreen(
                         title = hitsTitle,
                         songs = recentHits,
                         onPlayListClick = onPlayListClick,
-                        onSongClick = onSongClick,
+                        onPlayAllClick = onPlayAll,
+                        onMixClick = onMixAll,
                         onSeeAllClick = { onSeeAll(hitsTitle) }
                     )
                 }
@@ -812,7 +848,8 @@ fun HomeScreen(
                         title = chillTitle,
                         songs = chillHits,
                         onPlayListClick = onPlayListClick,
-                        onSongClick = onSongClick,
+                        onPlayAllClick = onPlayAll,
+                        onMixClick = onMixAll,
                         onSeeAllClick = { onSeeAll(chillTitle) }
                     )
                 }
@@ -824,7 +861,8 @@ fun HomeScreen(
                         title = globalTitle,
                         songs = indoHits,
                         onPlayListClick = onPlayListClick,
-                        onSongClick = onSongClick,
+                        onPlayAllClick = onPlayAll,
+                        onMixClick = onMixAll,
                         onSeeAllClick = { onSeeAll(globalTitle) }
                     )
                 }
@@ -836,7 +874,8 @@ fun HomeScreen(
                         title = newTitle,
                         songs = newReleases,
                         onPlayListClick = onPlayListClick,
-                        onSongClick = onSongClick,
+                        onPlayAllClick = onPlayAll,
+                        onMixClick = onMixAll,
                         onSeeAllClick = { onSeeAll(newTitle) }
                     )
                 }
@@ -848,7 +887,8 @@ fun HomeScreen(
                         title = chartsTitle,
                         songs = topCharts,
                         onPlayListClick = onPlayListClick,
-                        onSongClick = onSongClick,
+                        onPlayAllClick = onPlayAll,
+                        onMixClick = onMixAll,
                         onSeeAllClick = { onSeeAll(chartsTitle) }
                     )
                 }
@@ -874,7 +914,6 @@ fun HomeScreen(
                     onClick = { 
                         val index = displayTrending.indexOf(song)
                         onPlayListClick(displayTrending, index)
-                        onSongClick(song) 
                     },
                     onPlayNext = { onPlayNext(song) },
                     onAddToPlaylist = { onAddToPlaylist(song) }
@@ -921,7 +960,7 @@ fun DiscoveryShimmer() {
                         .background(brush)
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                androidx.compose.foundation.lazy.LazyRow(
+                LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     userScrollEnabled = false
@@ -954,8 +993,9 @@ fun DiscoveryShimmer() {
 fun MusicSectionRow(
     title: String,
     songs: List<Song>,
-    onSongClick: (Song) -> Unit,
     onPlayListClick: (List<Song>, Int) -> Unit = { _, _ -> },
+    onPlayAllClick: (List<Song>) -> Unit = {},
+    onMixClick: (List<Song>) -> Unit = {},
     onSeeAllClick: () -> Unit = {}
 ) {
     Column(modifier = Modifier.padding(vertical = 16.dp)) {
@@ -966,19 +1006,62 @@ fun MusicSectionRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = stringResource(R.string.see_all),
-                style = MaterialTheme.typography.labelMedium,
-                color = MusicAccentPurple,
-                modifier = Modifier
-                    .alpha(0.7f)
-                    .clickable { onSeeAllClick() }
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${songs.size} Songs",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(modifier = Modifier.size(2.dp).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f), CircleShape))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.see_all),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MusicAccentPurple,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onSeeAllClick() }
+                    )
+                }
+            }
+            
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { onMixClick(songs) },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
+                ) {
+                    Icon(
+                        Icons.Rounded.Shuffle,
+                        contentDescription = "Mix",
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = { onPlayAllClick(songs) },
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(MusicAccentPurple.copy(alpha = 0.15f), CircleShape)
+                ) {
+                    Icon(
+                        Icons.Rounded.PlayArrow,
+                        contentDescription = "Play All",
+                        tint = MusicAccentPurple,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
         LazyRow(
@@ -1016,7 +1099,7 @@ fun SongCard(song: Song, onSongClick: (Song) -> Unit) {
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                error = painterResource(id = com.chesko.mp3play.R.drawable.ic_music_splash)
+                error = painterResource(id = R.drawable.ic_music_splash)
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -1039,10 +1122,10 @@ fun SongCard(song: Song, onSongClick: (Song) -> Unit) {
 }
 
 @Composable
-fun PlaylistGrid(songs: List<Song>, powerMixSongs: List<Song>, onPlaylistClick: (String) -> Unit) {
-    val deepFocusCount = remember(songs) { songs.count { it.title.contains("focus", true) || it.title.contains("instrumental", true) || it.artist.contains("focus", true) } }
+fun PlaylistGrid(powerMixSongs: List<Song>, deepFocusSongs: List<Song>, chillHits: List<Song>, onPlaylistClick: (String) -> Unit) {
+    val deepFocusCount = deepFocusSongs.size
     val powerMixCount = powerMixSongs.size
-    val lateNightCount = remember(songs) { songs.count { it.duration > 300000 } }
+    val lateNightCount = chillHits.size
 
     Column(
         modifier = Modifier
@@ -1113,8 +1196,7 @@ fun TrendingSongItem(
     isCurrent: Boolean,
     onClick: () -> Unit,
     onPlayNext: () -> Unit = {},
-    onAddToPlaylist: () -> Unit = {},
-    onShare: () -> Unit = {}
+    onAddToPlaylist: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showMenu by remember { mutableStateOf(false) }
@@ -1142,7 +1224,7 @@ fun TrendingSongItem(
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
-                    error = painterResource(id = com.chesko.mp3play.R.drawable.ic_music_splash)
+                    error = painterResource(id = R.drawable.ic_music_splash)
                 )
             }
             Spacer(modifier = Modifier.width(16.dp))
@@ -1196,20 +1278,47 @@ fun TrendingSongItem(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.play_next), style = MaterialTheme.typography.bodyMedium) },
                         onClick = { showMenu = false; onPlayNext() },
-                        leadingIcon = { Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(20.dp)) }
+                        leadingIcon = { 
+                            Icon(
+                                if (isCurrent) Icons.Rounded.Done else Icons.Rounded.PlayArrow, 
+                                null, 
+                                modifier = Modifier.size(20.dp),
+                                tint = if (isCurrent) MusicAccentPurple else LocalContentColor.current
+                            ) 
+                        }
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.add_to_playlist), style = MaterialTheme.typography.bodyMedium) },
                         onClick = { showMenu = false; onAddToPlaylist() },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, modifier = Modifier.size(20.dp)) }
+                        leadingIcon = { 
+                            Icon(
+                                if (song.isFavorite) Icons.Rounded.Checklist else Icons.AutoMirrored.Rounded.PlaylistAdd, 
+                                null, 
+                                modifier = Modifier.size(20.dp),
+                                tint = if (song.isFavorite) MusicAccentPurple else LocalContentColor.current
+                            ) 
+                        }
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.share), style = MaterialTheme.typography.bodyMedium) },
                         onClick = { 
                             showMenu = false
+                            val shareUrl = if (song.data.contains("youtube.com") || song.data.contains("youtu.be")) {
+                                song.data
+                            } else if (song.id > 1000000) { // Likely a youtube ID
+                                "https://www.youtube.com/watch?v=${song.id}"
+                            } else {
+                                ""
+                            }
+                            
                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "Check out this song: ${song.title} by ${song.artist}")
+                                val text = if (shareUrl.isNotEmpty()) {
+                                    "Check out this song: ${song.title} by ${song.artist}\n$shareUrl"
+                                } else {
+                                    "Check out this song: ${song.title} by ${song.artist}"
+                                }
+                                putExtra(Intent.EXTRA_TEXT, text)
                             }
                             context.startActivity(Intent.createChooser(shareIntent, "Share song"))
                         },
@@ -1218,35 +1327,6 @@ fun TrendingSongItem(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun AnimatedSongItem(song: Song, index: Int, isCurrent: Boolean, showMenu: Boolean = false, onClick: () -> Unit) {
-    val alpha = remember { Animatable(0f) }
-    val offsetX = remember { Animatable(50f) }
-
-    LaunchedEffect(song.id) {
-        if (index < 10) {
-            delay(index * 30L)
-        }
-        val job1 = launch {
-            alpha.animateTo(1f, animationSpec = tween(400))
-        }
-        val job2 = launch {
-            offsetX.animateTo(0f, animationSpec = tween(400, easing = FastOutSlowInEasing))
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                this.alpha = alpha.value
-                this.translationX = offsetX.value
-            }
-    ) {
-        SongItem(song, isCurrent, showMenu, onClick)
     }
 }
 
@@ -1273,34 +1353,35 @@ fun LibraryScreen(
     val topCharts by viewModel.topCharts.collectAsState()
     val indoHits by viewModel.indoHits.collectAsState()
     val chillHits by viewModel.chillHits.collectAsState()
+    val deepFocusSongs by viewModel.deepFocusSongs.collectAsState()
+    val recommendedSongs by viewModel.recommendedSongs.collectAsState()
+
+    val hitsTitleRes = stringResource(R.string.section_hits)
+    val chillTitleRes = stringResource(R.string.section_chill)
+    val globalTitleRes = stringResource(R.string.section_global)
+    val newTitleRes = stringResource(R.string.section_new)
+    val chartsTitleRes = stringResource(R.string.section_charts)
+    val trendingTitleRes = stringResource(R.string.section_trending)
 
     var selectedFilter by remember { mutableStateOf(initialFilter) }
     
-    val filteredSongs = remember(songs, recentlyPlayed, powerMixSongs, trendingSongs, recentHits, newReleases, topCharts, indoHits, chillHits, selectedFilter) {
-        val trendingTitle = "Trending"
-        val hitsTitle = "Recently Hits"
-        val chillTitle = "Late Night Chill"
-        val globalTitle = "Indo Hits"
-        val newTitle = "New Releases"
-        val chartsTitle = "Top Charts"
-
+    val filteredSongs = remember(songs, recentlyPlayed, powerMixSongs, trendingSongs, recentHits, newReleases, topCharts, indoHits, chillHits, deepFocusSongs, recommendedSongs, selectedFilter) {
         when (selectedFilter) {
-            "Playlists" -> {
-                val allKnownSongs = (songs + recentlyPlayed + powerMixSongs + trendingSongs + recentHits + newReleases + topCharts + indoHits + chillHits).distinctBy { it.id }
+            "Favorites", "Playlists" -> {
+                val allKnownSongs = (songs + recentlyPlayed + powerMixSongs + trendingSongs + recentHits + newReleases + topCharts + indoHits + chillHits + deepFocusSongs + recommendedSongs).distinctBy { it.id }
                 allKnownSongs.filter { it.isFavorite }
             }
-            "Play Next" -> powerMixSongs
-            "Albums" -> songs.sortedBy { it.albumId }
+            "Play Next" -> recommendedSongs
             "Downloads" -> songs
             "Recently Played" -> recentlyPlayed
-            "Deep Focus" -> songs.filter { it.title.contains("focus", true) || it.title.contains("instrumental", true) || it.artist.contains("focus", true) }
+            "Deep Focus" -> deepFocusSongs
             "Power Mix" -> powerMixSongs
-            "Late Night Chill", chillTitle -> chillHits
-            "Trending", trendingTitle -> trendingSongs
-            "Recently Hits", hitsTitle -> recentHits
-            "New Releases", newTitle -> newReleases
-            "Top Charts", chartsTitle -> topCharts
-            "Indo Hits", globalTitle -> indoHits
+            "Late Night Chill", "Chill Vibes", chillTitleRes -> chillHits
+            "Trending", "Trending Community", trendingTitleRes -> trendingSongs
+            "Recently Hits", "All Time Hits", hitsTitleRes -> recentHits
+            "New Releases", newTitleRes -> newReleases
+            "Top Charts", chartsTitleRes -> topCharts
+            "Indo Hits", "Global Hits", globalTitleRes -> indoHits
             else -> songs
         }
     }
@@ -1342,13 +1423,56 @@ fun LibraryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = selectedFilter!!,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        IconButton(onClick = { selectedFilter = null }) {
-                            Icon(Icons.Rounded.Close, null, tint = MaterialTheme.colorScheme.onBackground)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = selectedFilter!!,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "${filteredSongs.size} Songs",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                            )
+                        }
+                        
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = { onPlayListClick(filteredSongs, 0); viewModel.toggleShuffle() },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Shuffle,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onPlayListClick(filteredSongs, 0) },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(MusicAccentPurple.copy(alpha = 0.15f), CircleShape)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.PlayArrow,
+                                    null,
+                                    tint = MusicAccentPurple,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            IconButton(onClick = { selectedFilter = null }) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
@@ -1361,7 +1485,6 @@ fun LibraryScreen(
                         onClick = { 
                             val index = filteredSongs.indexOf(song)
                             onPlayListClick(filteredSongs, index)
-                            onSongClick(song) 
                         },
                         onPlayNext = { viewModel.playNext(song) },
                         onAddToPlaylist = { 
@@ -1434,38 +1557,26 @@ fun LibraryActionGrid(
     onActionClick: (String) -> Unit
 ) {
     val actions = listOf(
-        Triple("Playlists", Icons.Rounded.LibraryMusic, Color(0xFF3B82F6)),
-        Triple("Play Next", Icons.Rounded.QueueMusic, Color(0xFFFBBF24)),
-        Triple("Albums", Icons.Rounded.Album, Color(0xFF10B981)),
-        Triple("Downloads", Icons.Rounded.Download, Color(0xFF8B5CF6))
+        Triple("Play Next", Icons.AutoMirrored.Rounded.QueueMusic, Color(0xFFFBBF24)),
+        Triple("Recently Played", Icons.Rounded.History, Color(0xFF3B82F6)),
+        Triple("Playlists", Icons.Rounded.LibraryMusic, Color(0xFF10B981)),
+        Triple("Downloads", Icons.Rounded.Download, Color(0xFF8B5CF6)),
+        Triple("Favorites", Icons.Rounded.Favorite, Color(0xFFEF4444))
     )
     
-    Column(
+    LazyRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        for (i in actions.indices step 2) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LibraryActionCard(
-                    data = actions[i],
-                    isSelected = selectedFilter == actions[i].first,
-                    onClick = { onActionClick(actions[i].first) },
-                    modifier = Modifier.weight(1f)
-                )
-                if (i + 1 < actions.size) {
-                    LibraryActionCard(
-                        data = actions[i+1],
-                        isSelected = selectedFilter == actions[i+1].first,
-                        onClick = { onActionClick(actions[i+1].first) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
+        items(actions) { action ->
+            LibraryActionCard(
+                data = action,
+                isSelected = selectedFilter == action.first,
+                onClick = { onActionClick(action.first) }
+            )
         }
     }
 }
@@ -1479,212 +1590,32 @@ fun LibraryActionCard(
 ) {
     Surface(
         modifier = modifier
-            .height(80.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) data.third.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (isSelected) data.third.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isSelected) data.third else MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+            color = if (isSelected) data.third.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.05f)
         )
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(data.third.copy(alpha = 0.1f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(data.second, null, tint = data.third, modifier = Modifier.size(20.dp))
-            }
-            Spacer(modifier = Modifier.width(12.dp))
+            Icon(
+                data.second, 
+                null, 
+                tint = if (isSelected) data.third else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), 
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = data.first,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = if (isSelected) data.third else MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
-}
-
-@Composable
-fun ArtistRow(songs: List<Song>) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        items(songs) { song ->
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.width(80.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    AsyncImage(
-                        model = song.albumArtUri ?: song.uri,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                        error = painterResource(id = com.chesko.mp3play.R.drawable.ic_music_splash)
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun EmptyState(query: String) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(40.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.MusicNote,
-            contentDescription = null,
-            modifier = Modifier.size(100.dp).alpha(0.2f),
-            tint = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = if (query.isEmpty()) "Your library is quiet" else "No matches found",
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = if (query.isEmpty()) "Add some music to get started." else "Try a different search term.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@Composable
-fun SongList(
-    songs: List<Song>,
-    currentSongId: Long?,
-    onSongClick: (Song) -> Unit,
-    showMenu: Boolean = false
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp)
-    ) {
-        items(songs, key = { it.id }) { song ->
-            SongItem(
-                song = song,
-                isCurrent = song.id == currentSongId,
-                showMenu = showMenu,
-                onClick = { onSongClick(song) }
-            )
-        }
-    }
-
-}
-
-@Composable
-fun SongItem(
-    song: Song,
-    isCurrent: Boolean,
-    showMenu: Boolean = false,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        color = if (isCurrent) MusicAccentPurple.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isCurrent) MusicAccentPurple.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.05f)
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(12.dp))
-            ) {
-                AsyncImage(
-                    model = song.albumArtUri ?: song.uri,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    error = painterResource(id = com.chesko.mp3play.R.drawable.ic_music_splash)
-                )
-                if (isCurrent) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.4f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.Equalizer,
-                            null,
-                            tint = MusicAccentPurple,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = song.title,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = if (isCurrent) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    color = if (isCurrent) MusicAccentPurple else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = if (isCurrent) Modifier.basicMarquee() else Modifier
-                )
-                Text(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isCurrent) MusicAccentPurple.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            if (!isCurrent) {
-                Text(
-                    text = formatDuration(song.duration),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
-            }
         }
     }
 }
@@ -1724,7 +1655,7 @@ fun PlayerBottomBar(
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
-                    error = painterResource(id = com.chesko.mp3play.R.drawable.ic_music_splash)
+                    error = painterResource(id = R.drawable.ic_music_splash)
                 )
             }
 
@@ -1813,9 +1744,8 @@ fun FullPlayerScreen(
     onToggleFavorite: (Song) -> Unit = {},
     onSetSleepTimer: (Int) -> Unit = {},
     onDismiss: () -> Unit = {},
-    onViewAlbum: (Song) -> Unit = {},
     onAddToPlaylist: (Song) -> Unit = {},
-    onToggleLyrics: () -> Unit = {}
+    onOpenEqualizer: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var sliderPosition by remember { mutableStateOf<Float?>(null) }
@@ -1891,18 +1821,8 @@ fun FullPlayerScreen(
         )
     }
 
-    // Clean Title and Artist for display
-    val displayTitle = remember(song.title) {
-        song.title.replace("-", " ").replace("_", " ")
-            .replace(Regex("(?i)\\(.*?\\)|\\[.*?\\]|\\b(official|video|lyrics|audio|hd|4k|music video|full audio)\\b"), "")
-            .trim()
-    }
-    val displayArtist = remember(song.artist) {
-        if (song.artist.contains("unknown", true) || song.artist.isEmpty()) "Unknown Artist" else song.artist
-    }
-
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Gradient Background
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1922,7 +1842,7 @@ fun FullPlayerScreen(
                 .statusBarsPadding()
                 .padding(horizontal = 24.dp)
         ) {
-            // Top Bar
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1958,22 +1878,35 @@ fun FullPlayerScreen(
                         containerColor = MaterialTheme.colorScheme.surface
                     ) {
                         DropdownMenuItem(
-                            text = { Text("View Album") },
-                            onClick = { showMenu = false; onViewAlbum(song) },
-                            leadingIcon = { Icon(Icons.Rounded.Album, null) }
-                        )
-                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.add_to_playlist)) },
                             onClick = { showMenu = false; onAddToPlaylist(song) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) }
                         )
                         DropdownMenuItem(
+                            text = { Text("Equalizer") },
+                            onClick = { showMenu = false; onOpenEqualizer() },
+                            leadingIcon = { Icon(Icons.Rounded.GraphicEq, null) }
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.share)) },
                             onClick = {
                                 showMenu = false
+                                val shareUrl = if (song.data.contains("youtube.com") || song.data.contains("youtu.be")) {
+                                    song.data
+                                } else if (song.id > 1000000) {
+                                    "https://www.youtube.com/watch?v=${song.id}"
+                                } else {
+                                    ""
+                                }
+
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "Listening to $displayTitle by $displayArtist")
+                                    val text = if (shareUrl.isNotEmpty()) {
+                                        "Listening to ${song.title} by ${song.artist}\n$shareUrl"
+                                    } else {
+                                        "Listening to ${song.title} by ${song.artist}"
+                                    }
+                                    putExtra(Intent.EXTRA_TEXT, text)
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share via"))
                             },
@@ -2021,7 +1954,7 @@ fun FullPlayerScreen(
                                     .fillMaxSize()
                                     .alpha(0.7f),
                                 contentScale = ContentScale.Crop,
-                                error = painterResource(id = com.chesko.mp3play.R.drawable.ic_music_splash)
+                                error = painterResource(id = R.drawable.ic_music_splash)
                             )
                             if (isProcessingCache) {
                                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -2038,14 +1971,14 @@ fun FullPlayerScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = displayTitle,
+                            text = song.title,
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             modifier = Modifier.basicMarquee()
                         )
                         Text(
-                            text = displayArtist,
+                            text = song.artist,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                             maxLines = 1,
@@ -2197,7 +2130,7 @@ fun FullPlayerScreen(
                             putExtra("com.android.settings.panel.extra.PACKAGE_NAME", context.packageName)
                         }
                         context.startActivity(intent)
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         context.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
                     }
                 }) {
@@ -2222,10 +2155,6 @@ fun FullPlayerScreen(
                             )
                         }
                     }
-                }
-                
-                IconButton(onClick = onToggleLyrics) {
-                    Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, null, tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), modifier = Modifier.size(24.dp))
                 }
             }
         }

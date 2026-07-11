@@ -4,7 +4,6 @@ import android.media.audiofx.Visualizer
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -14,6 +13,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import com.chesko.mp3play.ui.theme.MusicAccentPurple
 import kotlinx.coroutines.delay
+import kotlin.math.sqrt
 
 @Composable
 fun MusicVisualizer(
@@ -44,7 +44,7 @@ fun MusicVisualizer(
                         for (i in 0 until 32) {
                             val real = fft[i * 2].toInt()
                             val imag = fft[i * 2 + 1].toInt()
-                            val magnitude = Math.sqrt((real * real + imag * imag).toDouble()).toFloat()
+                            val magnitude = sqrt((real * real + imag * imag).toDouble()).toFloat()
                             newMagnitudes[i] = (magnitude / 128f).coerceIn(0.1f, 1f)
                         }
                         magnitudes = newMagnitudes
@@ -52,7 +52,7 @@ fun MusicVisualizer(
                 }, Visualizer.getMaxCaptureRate() / 2, false, true)
                 enabled = true
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
 
@@ -86,19 +86,15 @@ fun SimulatedVisualizer(modifier: Modifier = Modifier) {
 @Composable
 fun VisualizerCanvas(magnitudes: FloatArray, modifier: Modifier = Modifier) {
     val color1 = MusicAccentPurple
-    val color2 = Color(0xFF3B82F6) // Blue
-    val color3 = Color(0xFF10B981) // Emerald/Green
+    val color2 = Color(0xFF3B82F6)
+    val color3 = Color(0xFF10B981)
     
     Canvas(modifier = modifier.fillMaxSize()) {
         val width = size.width
         val height = size.height
         val barCount = magnitudes.size
-        
-        // Dynamic bar width based on screen size, but limited for aesthetics
         val barWidth = (width / (barCount * 1.8f)).coerceAtMost(8.dp.toPx())
         val spacing = 3.dp.toPx()
-        
-        // Calculate total width to center it perfectly
         val totalContentWidth = barCount * barWidth + (barCount - 1) * spacing
         val startX = (width - totalContentWidth) / 2
 
@@ -106,8 +102,6 @@ fun VisualizerCanvas(magnitudes: FloatArray, modifier: Modifier = Modifier) {
             val mag = magnitudes[i]
             val barHeight = (height * mag * 0.9f).coerceAtLeast(6.dp.toPx())
             val x = startX + i * (barWidth + spacing) + barWidth / 2
-            
-            // Choose color based on frequency position (index)
             val barColor = when {
                 i < barCount / 3 -> color1
                 i < 2 * barCount / 3 -> color2

@@ -12,15 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.*
-import com.chesko.mp3play.ui.IntroScreen
-import com.chesko.mp3play.ui.CustomSplashScreen
-import androidx.compose.ui.graphics.toArgb
+import com.chesko.mp3play.ui.*
 import com.chesko.mp3play.data.YoutubeDataSource
 import com.chesko.mp3play.repository.SongRepository
 import com.chesko.mp3play.repository.SettingsRepository
 import com.chesko.mp3play.repository.YoutubeRepository
-import com.chesko.mp3play.ui.MusicPlayerApp
-import com.chesko.mp3play.ui.MusicViewModel
 import com.chesko.mp3play.ui.theme.VibeMusicTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -30,7 +26,7 @@ import com.yausername.ffmpeg.FFmpeg
 import android.util.Log
 
 class MainActivity : ComponentActivity() {
-    private var shouldOpenPlayer = mutableStateOf(false)
+    private var shouldOpenPlayer = mutableStateOf(value = false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -40,7 +36,10 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+            navigationBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
         )
 
         val settingsRepository = SettingsRepository(applicationContext)
@@ -75,12 +74,14 @@ class MainActivity : ComponentActivity() {
 
             VibeMusicTheme(darkTheme = isDarkMode, dynamicColor = isDynamicColor) {
                 if (showSplash) {
-                    CustomSplashScreen(onSplashScreenFinished = { showSplash = false })
+                    CustomSplashScreen { showSplash = false }
                 } else if (showIntro) {
-                    IntroScreen(onGetStarted = { 
-                        settingsRepository.setIntroCompleted(true)
-                        showIntro = false 
-                    })
+                    IntroScreen(
+                        onGetStarted = {
+                            settingsRepository.setIntroCompleted(true)
+                            showIntro = false
+                        }
+                    )
                 } else {
                     val permissionToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     Manifest.permission.READ_MEDIA_AUDIO

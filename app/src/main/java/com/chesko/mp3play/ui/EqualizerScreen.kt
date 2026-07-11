@@ -1,6 +1,5 @@
 package com.chesko.mp3play.ui
 
-import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -26,7 +25,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.chesko.mp3play.ui.theme.MusicAccentPurple
 import kotlin.math.*
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -107,7 +105,6 @@ fun EqualizerScreen(viewModel: MusicViewModel, onBack: () -> Unit) {
     LaunchedEffect(Unit) { isVisible = true }
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = Modifier

@@ -6,8 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,10 +29,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chesko.mp3play.R
-import com.chesko.mp3play.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlin.math.*
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 data class MusicNote(
     val x: Float,
@@ -43,12 +41,12 @@ data class MusicNote(
     val alpha: Float,
     val speed: Float,
     val rotation: Float,
-    val rotationSpeed: Float
+    val rotationSpeed: Float,
 )
 
 @Composable
 fun IntroScreen(onGetStarted: () -> Unit) {
-    var isVisible by remember { mutableStateOf(false) }
+    var isVisible by remember { mutableStateOf(value = false) }
     var buttonScale by remember { mutableFloatStateOf(1f) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "intro")
@@ -58,7 +56,7 @@ fun IntroScreen(onGetStarted: () -> Unit) {
         targetValue = 15f,
         animationSpec = infiniteRepeatable(
             animation = tween(4000, easing = EaseInOutSine),
-            repeatMode = RepeatMode.Reverse
+            repeatMode = RepeatMode.Reverse,
         ),
         label = "logoFloat"
     )
@@ -98,9 +96,9 @@ fun IntroScreen(onGetStarted: () -> Unit) {
             MusicNote(
                 x = Random.nextFloat(),
                 y = Random.nextFloat(),
-                size = Random.nextFloat() * 10f + 5f,
-                alpha = Random.nextFloat() * 0.25f + 0.1f,
-                speed = Random.nextFloat() * 0.4f + 0.2f,
+                size = (Random.nextFloat() * 10f) + 5f,
+                alpha = (Random.nextFloat() * 0.25f) + 0.1f,
+                speed = (Random.nextFloat() * 0.4f) + 0.2f,
                 rotation = Random.nextFloat() * 360f,
                 rotationSpeed = Random.nextFloat() * 2f - 1f
             )
@@ -141,7 +139,7 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                     rotation = note.rotation + note.rotationSpeed
                 )
             }
-            delay(16)
+            delay(16.milliseconds)
         }
     }
 
@@ -158,7 +156,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Dynamic Background Waves
         Canvas(modifier = Modifier.fillMaxSize()) {
             val width = size.width
             val height = size.height
@@ -199,7 +196,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
             }
         }
 
-        // Floating Music Particles
         Canvas(modifier = Modifier.fillMaxSize()) {
             animatedNotes.forEach { note ->
                 val x = note.x * size.width
@@ -230,7 +226,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Hero Section (Logo)
             Box(
                 modifier = Modifier
                     .offset(y = logoFloat.dp)
@@ -242,7 +237,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                     },
                 contentAlignment = Alignment.Center
             ) {
-                // Animated Rings
                 for (i in 1..3) {
                     Canvas(
                         modifier = Modifier
@@ -259,8 +253,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                         )
                     }
                 }
-
-                // Ambient Glow
                 Box(
                     modifier = Modifier
                         .size(110.dp)
@@ -269,7 +261,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                         .background(primaryColor.copy(alpha = 0.2f), CircleShape)
                 )
 
-                // Main Logo Container
                 Surface(
                     modifier = Modifier.size(90.dp),
                     shape = RoundedCornerShape(28.dp),
@@ -305,7 +296,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
 
             Spacer(modifier = Modifier.height(40.dp))
 
-            // Text Content Section
             Column(
                 modifier = Modifier
                     .offset(y = contentOffset)
@@ -350,7 +340,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Feature Highlights
             Row(
                 modifier = Modifier
                     .alpha(contentAlpha)
@@ -362,7 +351,6 @@ fun IntroScreen(onGetStarted: () -> Unit) {
                 FeatureItem("Global", Icons.Rounded.Language)
             }
 
-            // Action Button Section
             Box(
                 modifier = Modifier
                     .offset(y = contentOffset)

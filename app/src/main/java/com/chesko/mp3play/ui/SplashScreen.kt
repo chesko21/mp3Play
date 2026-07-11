@@ -1,12 +1,12 @@
 package com.chesko.mp3play.ui
 
-import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,11 +15,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +30,7 @@ import com.chesko.mp3play.ui.theme.MusicAccentPurple
 import kotlinx.coroutines.delay
 import kotlin.math.*
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 data class Particle(
     val x: Float,
@@ -161,22 +162,22 @@ fun CustomSplashScreen(onSplashScreenFinished: () -> Unit) {
                     time = newTime
                 )
             }
-            delay(16)
+            delay(16.milliseconds)
         }
     }
 
     LaunchedEffect(key1 = true) {
         startAnimation = true
-        delay(500)
+        delay(500.milliseconds)
         showContent = true
-        delay(3000)
+        delay(3000.milliseconds)
         onSplashScreenFinished()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(androidx.compose.material3.MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -502,14 +503,14 @@ fun CustomSplashScreen(onSplashScreenFinished: () -> Unit) {
                     ),
                     topLeft = Offset(i * barWidth + barWidth * 0.15f, centerY - amplitude),
                     size = Size(barWidth * 0.7f, (amplitude * 2).coerceAtLeast(4f)),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5f, 2.5f)
+                    cornerRadius = CornerRadius(2.5f, 2.5f)
                 )
 
                 drawRoundRect(
                     color = MusicAccentPurple.copy(alpha = 0.08f + (absAmp / 20f) * 0.2f),
                     topLeft = Offset(i * barWidth + barWidth * 0.15f, centerY + 3f),
                     size = Size(barWidth * 0.7f, amplitude.coerceAtLeast(2.5f)),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5f, 2.5f)
+                    cornerRadius = CornerRadius(2.5f, 2.5f)
                 )
 
                 if (absAmp > 16f) {

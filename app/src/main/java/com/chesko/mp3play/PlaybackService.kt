@@ -42,9 +42,10 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.setAudioAttributes(audioAttributes, true)
 
-        player.addListener(object : Player.Listener {
-            @OptIn(UnstableApi::class)
-            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+        player.addListener(
+            object : Player.Listener {
+                @OptIn(UnstableApi::class)
+                override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
                     initAudioEffects(audioSessionId)
                     sendAudioSessionId(audioSessionId)
@@ -58,7 +59,7 @@ class PlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 updateWidget()
             }
-        })
+        },)
 
         val intent = Intent(this, MainActivity::class.java).apply {
             putExtra("NAV_TARGET", "PLAYER")
@@ -183,7 +184,7 @@ class PlaybackService : MediaSessionService() {
     private fun applyEqualizerEnabled(enabled: Boolean) {
         Log.d("PlaybackService", "Setting EQ enabled: $enabled")
 
-        if (equalizer == null || bassBoost == null || virtualizer == null || reverb == null) {
+        if ((equalizer == null) || (bassBoost == null) || (virtualizer == null) || (reverb == null)) {
             val audioSessionId = (mediaSession?.player as? ExoPlayer)?.audioSessionId ?: C.AUDIO_SESSION_ID_UNSET
             if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
                 initAudioEffects(audioSessionId)

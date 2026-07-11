@@ -1,62 +1,51 @@
 package com.chesko.mp3play.ui
 
+import android.app.Application
 import android.content.ComponentName
 import android.content.Context
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableFloatStateOf
+import android.net.TrafficStats
+import android.net.Uri
+import android.os.Bundle
+import android.util.Log
+import androidx.compose.runtime.*
+import androidx.core.net.toUri
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import android.net.Uri
-import android.net.TrafficStats
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
-import android.os.Bundle
 import androidx.media3.session.SessionCommand
-import com.chesko.mp3play.PlaybackService
+import androidx.media3.session.SessionToken
 import com.chesko.mp3play.model.Song
 import com.chesko.mp3play.repository.SongRepository
-import com.chesko.mp3play.repository.SettingsRepository
 import com.chesko.mp3play.repository.YoutubeRepository
+import com.chesko.mp3play.PlaybackService
+import com.chesko.mp3play.repository.SettingsRepository
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
-import android.util.Log
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import java.io.File
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
+import java.util.*
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class MusicViewModel(
-    private val application: Context,
+    application: Context,
     private val repository: SongRepository,
     private val settingsRepository: SettingsRepository,
-    private val youtubeRepository: YoutubeRepository
-) : ViewModel() {
+    private val youtubeRepository: YoutubeRepository,
+) : AndroidViewModel(application as Application) {
 
     class Factory(
-        private val application: android.app.Application,
+        private val application: Application,
         private val repository: SongRepository,
         private val settingsRepository: SettingsRepository,
-        private val youtubeRepository: YoutubeRepository
+        private val youtubeRepository: YoutubeRepository,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(MusicViewModel::class.java)) {
@@ -67,7 +56,7 @@ class MusicViewModel(
         }
     }
 
-    fun getApplication(): Context = application
+    fun getAppContext(): Context = getApplication()
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -87,13 +76,13 @@ class MusicViewModel(
     private val _powerMixSongs = MutableStateFlow<List<Song>>(emptyList())
     val powerMixSongs: StateFlow<List<Song>> = _powerMixSongs.asStateFlow()
 
-    private val _isPlaying = mutableStateOf(false)
+    private val _isPlaying = mutableStateOf(value = false)
     val isPlaying: State<Boolean> = _isPlaying
 
     private val _currentPosition = mutableLongStateOf(0L)
     val currentPosition: State<Long> = _currentPosition
 
-    private val _shuffleMode = mutableStateOf(false)
+    private val _shuffleMode = mutableStateOf(value = false)
     val shuffleMode: State<Boolean> = _shuffleMode
 
     private val _repeatMode = mutableIntStateOf(Player.REPEAT_MODE_OFF)
@@ -107,9 +96,6 @@ class MusicViewModel(
 
     private val _profileImageUri = mutableStateOf(settingsRepository.getProfileImageUri())
     val profileImageUri: State<String?> = _profileImageUri
-
-    private val _lyrics = mutableStateOf<String?>(null)
-    val lyrics: State<String?> = _lyrics
 
     private val _eqEnabled = mutableStateOf(settingsRepository.getEqualizerEnabled())
     val eqEnabled: State<Boolean> = _eqEnabled
@@ -135,18 +121,14 @@ class MusicViewModel(
     private val _isDarkMode = mutableStateOf(settingsRepository.isDarkMode())
     val isDarkMode: State<Boolean> = _isDarkMode
 
-    private val _favoritesLastUpdated = mutableLongStateOf(settingsRepository.getFavoritesLastUpdated())
-    val favoritesLastUpdated: State<Long> = _favoritesLastUpdated
-
     private val _musicFolderMode = mutableStateOf(settingsRepository.getMusicFolderMode())
     val musicFolderMode: State<String> = _musicFolderMode
 
     private val _audioSessionId = mutableStateOf<Int?>(null)
     val audioSessionId: State<Int?> = _audioSessionId
 
-    private var allYoutubeResults = listOf<Song>()
+    private var allYoutubeResults: List<Song> = emptyList()
     private val _youtubeDisplayLimit = mutableIntStateOf(15)
-    val youtubeDisplayLimit: State<Int> = _youtubeDisplayLimit
 
     private val _youtubeSearchResults = MutableStateFlow<List<Song>>(emptyList())
     val youtubeSearchResults: StateFlow<List<Song>> = _youtubeSearchResults.asStateFlow()
@@ -169,25 +151,31 @@ class MusicViewModel(
     private val _chillHits = MutableStateFlow<List<Song>>(emptyList())
     val chillHits: StateFlow<List<Song>> = _chillHits.asStateFlow()
 
+    private val _deepFocusSongs = MutableStateFlow<List<Song>>(emptyList())
+    val deepFocusSongs: StateFlow<List<Song>> = _deepFocusSongs.asStateFlow()
+
+    private val _recommendedSongs = MutableStateFlow<List<Song>>(emptyList())
+    val recommendedSongs: StateFlow<List<Song>> = _recommendedSongs.asStateFlow()
+
     private val _isSearchingYoutube = mutableStateOf(false)
     val isSearchingYoutube: State<Boolean> = _isSearchingYoutube
 
     private val _isProcessingCache = mutableStateOf(false)
     val isProcessingCache: State<Boolean> = _isProcessingCache
 
-    val _downloadingSongs = mutableStateMapOf<Long, Boolean>()
-    val downloadingSongs: Map<Long, Boolean> = _downloadingSongs
+    val downloadingSongs = mutableStateMapOf<Long, Boolean>()
 
     private val activeDownloads = mutableSetOf<String>()
 
-    val _downloadProgress = mutableStateMapOf<Long, Float>()
-    val downloadProgress: Map<Long, Float> = _downloadProgress
+    val downloadProgress = mutableStateMapOf<Long, Float>()
 
     private val _eventMessage = MutableSharedFlow<String>()
     val eventMessage = _eventMessage.asSharedFlow()
 
     private val _isSearchingDiscovery = mutableStateOf(false)
     val isSearchingDiscovery: State<Boolean> = _isSearchingDiscovery
+    private val streamUrlCache = mutableMapOf<String, Pair<String, Long>>()
+    private val cacheExpiration = 43200_000L
 
     private val _sleepTimerMinutes = mutableIntStateOf(0)
     val sleepTimerMinutes: State<Int> = _sleepTimerMinutes
@@ -201,8 +189,23 @@ class MusicViewModel(
 
     init {
         loadSongs()
+        loadRecentlyPlayed()
         fetchTrendingSongs()
         startNetworkSpeedMonitor()
+    }
+
+    private fun loadRecentlyPlayed() {
+        viewModelScope.launch {
+            val recentSongs = settingsRepository.getRecentlyPlayedSongs()
+            if (recentSongs.isNotEmpty()) {
+                _recentlyPlayedSongs.value = recentSongs
+            }
+            
+            val queueSongs = settingsRepository.getQueueSongs()
+            if (queueSongs.isNotEmpty()) {
+                _recommendedSongs.value = queueSongs
+            }
+        }
     }
 
     private fun startNetworkSpeedMonitor() {
@@ -212,14 +215,14 @@ class MusicViewModel(
             var lastTime = System.currentTimeMillis()
             
             while (isActive) {
-                delay(1000)
+                delay(1.seconds)
                 val currentRxBytes = TrafficStats.getTotalRxBytes()
                 val currentTime = System.currentTimeMillis()
                 
                 val bytesDiff = currentRxBytes - lastRxBytes
                 val timeDiff = currentTime - lastTime
                 
-                if (timeDiff > 0 && bytesDiff > 0) {
+                if ((timeDiff > 0) && (bytesDiff > 0)) {
                     val speedBytesPerSec = (bytesDiff * 1000) / timeDiff
                     _networkSpeed.value = formatSpeed(speedBytesPerSec)
                 } else {
@@ -234,22 +237,47 @@ class MusicViewModel(
 
     private fun formatSpeed(bytesPerSec: Long): String {
         return when {
-            bytesPerSec >= 1024 * 1024 -> String.format("%.1f MB/s", bytesPerSec.toDouble() / (1024 * 1024))
-            bytesPerSec >= 1024 -> String.format("%d KB/s", bytesPerSec / 1024)
-            else -> "$bytesPerSec B/s"
+            bytesPerSec >= (1024 * 1024) -> String.format(Locale.US, "%.1f MB/s", bytesPerSec.toDouble() / (1024 * 1024))
+            bytesPerSec >= 1024 -> String.format(Locale.US, "%d KB/s", bytesPerSec / 1024)
+            else -> String.format(Locale.US, "%d B/s", bytesPerSec)
         }
     }
 
     fun setSleepTimer(minutes: Int) {
-        _sleepTimerMinutes.value = minutes
+        _sleepTimerMinutes.intValue = minutes
         sleepTimerJob?.cancel()
         
         if (minutes > 0) {
             sleepTimerJob = viewModelScope.launch {
-                delay(minutes * 60 * 1000L)
+                delay(minutes.minutes)
                 controller?.pause()
-                _sleepTimerMinutes.value = 0
+                _sleepTimerMinutes.intValue = 0
                 _eventMessage.emit("Sleep timer finished. Music paused.")
+            }
+        }
+    }
+
+    private var recommendationJob: Job? = null
+    fun fetchRecommendedSongs(song: Song) {
+        recommendationJob?.cancel()
+        recommendationJob = viewModelScope.launch {
+            try {
+                // Search for related music based on title and artist
+                val query = "${song.title} ${song.artist} related music"
+                val results = withContext(Dispatchers.IO) {
+                    youtubeRepository.searchYoutube(query)
+                }
+                
+                withContext(Dispatchers.Default) {
+                    val favoriteIds = settingsRepository.getFavoriteIds()
+                    _recommendedSongs.value = results.asSequence()
+                        .filter { it.id != song.id }
+                        .map { it.copy(isFavorite = favoriteIds.contains(it.id)) }
+                        .take(20)
+                        .toList()
+                }
+            } catch (e: Exception) {
+                Log.e("MusicViewModel", "Failed to fetch recommended songs: ${e.message}")
             }
         }
     }
@@ -258,13 +286,46 @@ class MusicViewModel(
         viewModelScope.launch {
             _isSearchingDiscovery.value = true
             try {
-                val region = java.util.Locale.getDefault().displayCountry
-                _trendingSongs.value = youtubeRepository.getTrendingMusic(region)
-                _recentHits.value = youtubeRepository.getRecentHits(region)
-                _newReleases.value = youtubeRepository.getNewReleases(region)
-                _topCharts.value = youtubeRepository.getTopCharts(region)
-                _indoHits.value = youtubeRepository.getIndoHits(region)
-                _chillHits.value = youtubeRepository.getChillHits()
+                val region = Locale.getDefault().displayCountry
+                
+                val results = withContext(Dispatchers.IO) {
+                    val trendingDeferred = async { youtubeRepository.getTrendingMusic(region) }
+                    val recentHitsDeferred = async { youtubeRepository.getRecentHits(region) }
+                    val newReleasesDeferred = async { youtubeRepository.getNewReleases(region) }
+                    val topChartsDeferred = async { youtubeRepository.getTopCharts(region) }
+                    val indoHitsDeferred = async { youtubeRepository.getIndoHits(region) }
+                    val chillHitsDeferred = async { youtubeRepository.getChillHits() }
+                    val deepFocusDeferred = async { youtubeRepository.getDeepFocus() }
+                    val powerMixDeferred = async { youtubeRepository.getPowerMix() }
+
+                    awaitAll(
+                        trendingDeferred,
+                        recentHitsDeferred,
+                        newReleasesDeferred,
+                        topChartsDeferred,
+                        indoHitsDeferred,
+                        chillHitsDeferred,
+                        deepFocusDeferred,
+                        powerMixDeferred
+                    )
+                }
+
+                withContext(Dispatchers.Default) {
+                    val favoriteIds = settingsRepository.getFavoriteIds()
+                    val favoriteUpdater = { list: List<Song> ->
+                        list.map { it.copy(isFavorite = favoriteIds.contains(it.id)) }
+                    }
+
+                    _trendingSongs.value = favoriteUpdater(results[0])
+                    _recentHits.value = favoriteUpdater(results[1])
+                    _newReleases.value = favoriteUpdater(results[2])
+                    _topCharts.value = favoriteUpdater(results[3])
+                    _indoHits.value = favoriteUpdater(results[4])
+                    _chillHits.value = favoriteUpdater(results[5])
+                    _deepFocusSongs.value = favoriteUpdater(results[6])
+                    _powerMixSongs.value = favoriteUpdater(results[7])
+                    loadRecentlyPlayed()
+                }
             } catch (e: Exception) {
                 Log.e("MusicViewModel", "Failed to fetch discovery data: ${e.message}")
             } finally {
@@ -275,7 +336,7 @@ class MusicViewModel(
 
     fun isSongDownloaded(song: Song): Boolean {
         val fileName = song.title.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        val appDir = File(getApplication().getExternalFilesDir(null), "mp3Play")
+        val appDir = File(getAppContext().getExternalFilesDir(null), "mp3Play")
         val file = File(appDir, "$fileName.mp3")
         return file.exists() && file.length() > 0
     }
@@ -286,10 +347,16 @@ class MusicViewModel(
         viewModelScope.launch {
             _isSearchingYoutube.value = true
             try {
-                val results = youtubeRepository.searchYoutube(query)
-                allYoutubeResults = results
-                _youtubeDisplayLimit.intValue = 15
-                _youtubeSearchResults.value = allYoutubeResults.take(_youtubeDisplayLimit.intValue)
+                val results = withContext(Dispatchers.IO) {
+                    youtubeRepository.searchYoutube(query)
+                }
+                
+                withContext(Dispatchers.Default) {
+                    val favoriteIds = settingsRepository.getFavoriteIds()
+                    allYoutubeResults = results.map { it.copy(isFavorite = favoriteIds.contains(it.id)) }
+                    _youtubeDisplayLimit.intValue = 15
+                    _youtubeSearchResults.value = allYoutubeResults.take(_youtubeDisplayLimit.intValue)
+                }
             } catch (e: Exception) {
                 Log.e("MusicViewModel", "Youtube search error: ${e.message}")
                 _eventMessage.emit("Search failed: ${e.message}")
@@ -310,14 +377,14 @@ class MusicViewModel(
 
     fun getDownloadedSongUri(song: Song): Uri? {
         val fileName = song.title.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        val appDir = File(getApplication().getExternalFilesDir(null), "mp3Play")
+        val appDir = File(getAppContext().getExternalFilesDir(null), "mp3Play")
         val file = File(appDir, "$fileName.mp3")
-        return if (file.exists()) Uri.fromFile(file) else null
+        return file.takeIf { it.exists() }?.toUri()
     }
 
     private suspend fun saveToPublicMusic(srcFile: File, fileName: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val contentResolver = getApplication().contentResolver
+            val contentResolver = getAppContext().contentResolver
             val contentValues = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, "$fileName.mp3")
                 put(android.provider.MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
@@ -358,38 +425,49 @@ class MusicViewModel(
     fun loadSongs() {
         viewModelScope.launch {
             repository.getSongs().collect { songList ->
-                val favoriteIds = settingsRepository.getFavoriteIds()
-                val updatedSongs = songList.map { it.copy(isFavorite = favoriteIds.contains(it.id)) }
-                _songs.value = updatedSongs
-                
-                // Also update other lists with favorite status
-                val favoriteUpdater = { list: List<Song> ->
-                    list.map { it.copy(isFavorite = favoriteIds.contains(it.id)) }
+                withContext(Dispatchers.Default) {
+                    val favoriteSongs = settingsRepository.getFavoriteSongs()
+                    val favoriteIds = favoriteSongs.map { it.id }.toSet()
+
+                    val updatedSongs = songList.map { it.copy(isFavorite = favoriteIds.contains(it.id)) }
+                    
+                    val favoriteUpdater = { list: List<Song> ->
+                        list.map { it.copy(isFavorite = favoriteIds.contains(it.id)) }
+                    }
+                    
+                    _songs.value = updatedSongs
+                    _trendingSongs.value = favoriteUpdater(_trendingSongs.value)
+                    _recentHits.value = favoriteUpdater(_recentHits.value)
+                    _newReleases.value = favoriteUpdater(_newReleases.value)
+                    _topCharts.value = favoriteUpdater(_topCharts.value)
+                    _indoHits.value = favoriteUpdater(_indoHits.value)
+                    _chillHits.value = favoriteUpdater(_chillHits.value)
+                    _recentlyPlayedSongs.value = favoriteUpdater(_recentlyPlayedSongs.value)
+                    _youtubeSearchResults.value = favoriteUpdater(_youtubeSearchResults.value)
+                    
+                    withContext(Dispatchers.Main) {
+                        updatePlayerPlaylist()
+                    }
                 }
-                
-                _trendingSongs.value = favoriteUpdater(_trendingSongs.value)
-                _recentHits.value = favoriteUpdater(_recentHits.value)
-                _newReleases.value = favoriteUpdater(_newReleases.value)
-                _topCharts.value = favoriteUpdater(_topCharts.value)
-                _indoHits.value = favoriteUpdater(_indoHits.value)
-                _chillHits.value = favoriteUpdater(_chillHits.value)
-                _recentlyPlayedSongs.value = favoriteUpdater(_recentlyPlayedSongs.value)
-                _youtubeSearchResults.value = favoriteUpdater(_youtubeSearchResults.value)
-                
-                updatePlayerPlaylist()
             }
         }
     }
 
     private fun updatePlayerPlaylist() {
         val player = controller ?: return
-        val currentMediaItems = mutableListOf<MediaItem>()
-        for (i in 0 until player.mediaItemCount) {
-            currentMediaItems.add(player.getMediaItemAt(i))
+        val newSongs = _songs.value
+        
+        if (player.mediaItemCount == newSongs.size) {
+            var isDifferent = false
+            if (newSongs.isNotEmpty() && player.mediaItemCount > 0) {
+                if (player.getMediaItemAt(0).mediaId != newSongs[0].id.toString()) {
+                    isDifferent = true
+                }
+            }
+            if (!isDifferent) return
         }
 
-        val newSongs = _songs.value
-        if (currentMediaItems.size != newSongs.size) {
+        viewModelScope.launch(Dispatchers.Default) {
             val mediaItems = newSongs.map { song ->
                 val metadata = MediaMetadata.Builder()
                     .setTitle(song.title)
@@ -403,12 +481,11 @@ class MusicViewModel(
                     .build()
             }
             
-            val isPlayingBefore = player.playWhenReady
-            player.setMediaItems(mediaItems, false)
-            
-            // REMOVED: player.prepare() from here to prevent notification banner on startup
-            
-            player.playWhenReady = isPlayingBefore
+            withContext(Dispatchers.Main) {
+                val isPlayingBefore = player.playWhenReady
+                player.setMediaItems(mediaItems, false)
+                player.playWhenReady = isPlayingBefore
+            }
         }
     }
 
@@ -420,8 +497,9 @@ class MusicViewModel(
         
         if (controllerFuture == null) {
             controllerFuture = MediaController.Builder(appContext, sessionToken)
-                .setListener(object : MediaController.Listener {
-                    override fun onCustomCommand(
+                .setListener(
+                    object : MediaController.Listener {
+                        override fun onCustomCommand(
                         controller: MediaController,
                         command: SessionCommand,
                         args: Bundle
@@ -442,7 +520,7 @@ class MusicViewModel(
                     
                     _isPlaying.value = player.isPlaying
                     _shuffleMode.value = player.shuffleModeEnabled
-                    _repeatMode.value = player.repeatMode
+                    _repeatMode.intValue = player.repeatMode
 
                     player.addListener(object : Player.Listener {
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -456,7 +534,7 @@ class MusicViewModel(
                         }
 
                         override fun onPlaybackStateChanged(state: Int) {
-                            if (state == Player.STATE_READY) {
+                            if (state == Player.STATE_READY || state == Player.STATE_BUFFERING) {
                                 val duration = player.duration
                                 if (duration > 0) {
                                     _currentSong.value?.let { current ->
@@ -469,11 +547,21 @@ class MusicViewModel(
                             }
                         }
 
+                        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                            val duration = player.duration
+                            if (duration > 0) {
+                                _currentSong.value?.let { current ->
+                                    if (current.duration <= 0) {
+                                        _currentSong.value = current.copy(duration = duration)
+                                        _lastPlayedSong.value = _currentSong.value
+                                    }
+                                }
+                            }
+                        }
+
                         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                            _lyrics.value = null 
                             val currentId = mediaItem?.mediaId?.toLongOrNull()
                             
-                            // Search in local songs or recent youtube results/trending
                             val song = _songs.value.find { it.id == currentId } 
                                 ?: allYoutubeResults.find { it.id == currentId }
                                 ?: _trendingSongs.value.find { it.id == currentId }
@@ -484,8 +572,8 @@ class MusicViewModel(
                                     _currentSong.value = song
                                     addToRecentlyPlayed(song)
                                     _lastPlayedSong.value = song
+                                    fetchRecommendedSongs(song)
                                     
-                                    // If this is a YouTube song and the URI is not resolved, resolve it
                                     val currentUri = mediaItem?.localConfiguration?.uri?.toString() ?: ""
                                     if (song.albumId == -1L && (song.data.contains("youtube") || currentUri.contains("youtube.com"))) {
                                         if (!currentUri.contains("googlevideo.com") && !currentUri.startsWith("file://")) {
@@ -501,7 +589,7 @@ class MusicViewModel(
                         }
 
                         override fun onRepeatModeChanged(repeatMode: Int) {
-                            _repeatMode.value = repeatMode
+                            _repeatMode.intValue = repeatMode
                         }
                     })
                     
@@ -510,9 +598,9 @@ class MusicViewModel(
 
                     sendEqCommand("SET_EQ_ENABLED", Bundle().apply { putBoolean("enabled", _eqEnabled.value) })
                     sendEqCommand("SET_EQ_BANDS", Bundle().apply { putFloatArray("bands", _eqBands.value.toFloatArray()) })
-                    sendEqCommand("SET_BASS_BOOST", Bundle().apply { putFloat("strength", _bassBoost.value) })
-                    sendEqCommand("SET_VIRTUALIZER", Bundle().apply { putFloat("strength", _virtualizer.value) })
-                    sendEqCommand("SET_REVERB", Bundle().apply { putFloat("strength", _reverb.value) })
+                    sendEqCommand("SET_BASS_BOOST", Bundle().apply { putFloat("strength", _bassBoost.floatValue) })
+                    sendEqCommand("SET_VIRTUALIZER", Bundle().apply { putFloat("strength", _virtualizer.floatValue) })
+                    sendEqCommand("SET_REVERB", Bundle().apply { putFloat("strength", _reverb.floatValue) })
 
                 } catch (e: Exception) {
                     Log.e("MusicViewModel", "Failed to get MediaController: ${e.message}")
@@ -522,14 +610,23 @@ class MusicViewModel(
     }
 
     private fun updatePosition() {
-        viewModelScope.launch {
-            while (true) {
-                controller?.let {
-                    if (it.isPlaying) {
-                        _currentPosition.value = it.currentPosition
+        networkSpeedJob?.cancel()
+        networkSpeedJob = viewModelScope.launch {
+            while (isActive) {
+                controller?.let { player ->
+                    if (player.isPlaying) {
+                        _currentPosition.longValue = player.currentPosition
+                        if (player.duration > 0) {
+                            _currentSong.value?.let { current ->
+                                if (current.duration <= 0) {
+                                    _currentSong.value = current.copy(duration = player.duration)
+                                    _lastPlayedSong.value = _currentSong.value
+                                }
+                            }
+                        }
                     }
                 }
-                delay(1000)
+                delay(1.seconds)
             }
         }
     }
@@ -542,7 +639,7 @@ class MusicViewModel(
 
     fun seekTo(position: Long) {
         controller?.seekTo(position)
-        _currentPosition.value = position
+        _currentPosition.longValue = position
     }
 
     fun skipNext() {
@@ -569,7 +666,7 @@ class MusicViewModel(
                 else -> Player.REPEAT_MODE_OFF
             }
             it.repeatMode = nextMode
-            _repeatMode.value = nextMode
+            _repeatMode.intValue = nextMode
         }
     }
 
@@ -581,19 +678,45 @@ class MusicViewModel(
             return
         }
 
-        _lyrics.value = null
-        _lastPlayedSong.value = song
+        val player = controller
+        if (player != null) {
+            var indexInPlaylist = -1
+            for (i in 0 until player.mediaItemCount) {
+                if (player.getMediaItemAt(i).mediaId == song.id.toString()) {
+                    indexInPlaylist = i
+                    break
+                }
+            }
+            
+            if (indexInPlaylist != -1) {
+                if (player.currentMediaItemIndex == indexInPlaylist) {
+                    if (!player.isPlaying) player.play()
+                } else {
+                    player.seekTo(indexInPlaylist, 0L)
+                    player.prepare()
+                    player.play()
+                }
+                _currentSong.value = song
+                _lastPlayedSong.value = song
+                addToRecentlyPlayed(song)
+                fetchRecommendedSongs(song)
+                return
+            }
+        }
+
         _currentSong.value = song
+        _lastPlayedSong.value = song
+        _currentPosition.longValue = 0L
         addToRecentlyPlayed(song)
+        fetchRecommendedSongs(song)
 
         val downloadedUri = getDownloadedSongUri(song)
         if (downloadedUri != null) {
             val offlineSong = song.copy(uri = downloadedUri)
-            _currentPosition.value = 0L
             _currentSong.value = offlineSong
             _lastPlayedSong.value = offlineSong
             executePlay(offlineSong)
-            viewModelScope.launch { _eventMessage.emit("Ready To Playing") }
+            viewModelScope.launch { _eventMessage.emit("Playing Offline") }
             return
         }
 
@@ -605,6 +728,10 @@ class MusicViewModel(
     }
 
     private fun playYoutubeSong(song: Song) {
+        if (_currentSong.value?.id == song.id && _isPlaying.value) {
+            return
+        }
+
         val videoId = if (song.data.contains("v=")) {
             song.data.substringAfter("v=").substringBefore("&")
         } else if (song.data.contains("youtu.be/")) {
@@ -614,58 +741,60 @@ class MusicViewModel(
         }
 
         if (activeDownloads.contains(videoId)) return
+        _currentSong.value = song
+        _lastPlayedSong.value = song
+        _currentPosition.longValue = 0L
         
-        val cacheFile = File(getApplication().cacheDir, "youtube_cache/$videoId.mp3")
-        if (cacheFile.exists() && cacheFile.length() > 0) {
-            val cachedUri = Uri.parse("file://${cacheFile.absolutePath}")
-            val cachedSong = song.copy(uri = cachedUri)
-            _currentPosition.value = 0L
-            _currentSong.value = cachedSong
-            _lastPlayedSong.value = cachedSong
-            executePlay(cachedSong)
-            viewModelScope.launch { _eventMessage.emit("Playing from Cache") }
-            return
-        }
-
-        activeDownloads.add(videoId)
-
-        controller?.let {
-            it.stop()
-            it.clearMediaItems()
-        }
         viewModelScope.launch {
+            val cacheFile = withContext(Dispatchers.IO) {
+                File(getAppContext().cacheDir, "youtube_cache/$videoId.mp3")
+            }
+            
+            if (cacheFile.exists() && cacheFile.length() > 0) {
+                val cachedUri = "file://${cacheFile.absolutePath}".toUri()
+                playWithUri(song, cachedUri, "Playing from Cache")
+                return@launch
+            }
+
+            val cachedStream = streamUrlCache[videoId]
+            if (cachedStream != null && System.currentTimeMillis() - cachedStream.second < cacheExpiration) {
+                playWithUri(song, cachedStream.first.toUri(), "Streaming (Cached URL)...")
+                return@launch
+            }
+
+            activeDownloads.add(videoId)
+
             try {
                 _isProcessingCache.value = true
-                _currentPosition.value = 0L
-                val streamUrl = youtubeRepository.getDirectAudioUrl(videoId)
+                _eventMessage.emit("Resolving stream...")
+                
+                val streamUrl = withContext(Dispatchers.IO) {
+                    youtubeRepository.getDirectAudioUrl(videoId)
+                }
                 
                 if (streamUrl != null) {
-                    val streamUri = Uri.parse(streamUrl)
-                    val streamSong = song.copy(uri = streamUri)
-                    _currentSong.value = streamSong
-                    _lastPlayedSong.value = streamSong
-                    executePlay(streamSong)
-                    _eventMessage.emit("Streaming Online...")
+                    streamUrlCache[videoId] = Pair(streamUrl, System.currentTimeMillis())
+                    playWithUri(song, streamUrl.toUri(), "Streaming Online...")
 
                     launch(Dispatchers.IO) {
-                        youtubeRepository.getAudioFile(getApplication(), videoId)
+                        try {
+                            youtubeRepository.getAudioFile(getAppContext(), videoId)
+                        } catch (_: Exception) {
+                        }
                     }
                 } else {
-                    _eventMessage.emit("Stream failed, trying to cache...")
-                    val audioFile = youtubeRepository.getAudioFile(getApplication(), videoId)
+                    _eventMessage.emit("Stream failed, trying full cache...")
+                    val audioFile = withContext(Dispatchers.IO) {
+                        youtubeRepository.getAudioFile(getAppContext(), videoId)
+                    }
                     if (audioFile != null) {
-                        val cachedUri = Uri.parse("file://${audioFile.absolutePath}")
-                        val cachedSong = song.copy(uri = cachedUri)
-                        _currentSong.value = cachedSong
-                        _lastPlayedSong.value = cachedSong
-                        executePlay(cachedSong)
-                        _eventMessage.emit("Ready to Playing")
+                        playWithUri(song, "file://${audioFile.absolutePath}".toUri(), "Ready to Play")
                     } else {
                         _eventMessage.emit("Failed to load audio.")
                     }
                 }
             } catch (e: Exception) {
-                _eventMessage.emit("Network error.")
+                _eventMessage.emit("Network error: ${e.message}")
             } finally {
                 _isProcessingCache.value = false
                 activeDownloads.remove(videoId)
@@ -673,15 +802,74 @@ class MusicViewModel(
         }
     }
 
-    fun playSearchList(songs: List<Song>, startIndex: Int, shuffle: Boolean = false) {
-        val player = controller ?: return
+    private fun playWithUri(song: Song, uri: Uri, message: String) {
+        val playableSong = song.copy(uri = uri)
+        _currentSong.value = playableSong
+        _lastPlayedSong.value = playableSong
+        _currentPosition.longValue = 0L
         
+        controller?.let { player ->
+
+            val metadata = MediaMetadata.Builder()
+                .setTitle(song.title)
+                .setArtist(song.artist)
+                .setArtworkUri(song.albumArtUri)
+                .build()
+            
+            val mediaItem = MediaItem.Builder()
+                .setMediaId(song.id.toString())
+                .setUri(uri)
+                .setMediaMetadata(metadata)
+                .build()
+            
+
+            var existingIndex = -1
+            for (i in 0 until player.mediaItemCount) {
+                if (player.getMediaItemAt(i).mediaId == song.id.toString()) {
+                    existingIndex = i
+                    break
+                }
+            }
+
+            if (existingIndex != -1) {
+                player.replaceMediaItem(existingIndex, mediaItem)
+                player.seekTo(existingIndex, 0L)
+            } else {
+                player.addMediaItem(mediaItem)
+                player.seekTo(player.mediaItemCount - 1, 0L)
+            }
+
+            player.prepare()
+            player.play()
+        }
+        
+        viewModelScope.launch {
+            _eventMessage.emit(message)
+        }
+    }
+
+    fun playSearchList(songs: List<Song>, startIndex: Int, shuffle: Boolean = false) {
+        if (songs.isEmpty()) return
+        val player = controller ?: return
+        val safeIndex = startIndex.coerceIn(0, songs.size - 1)
+        val targetSong = songs[safeIndex]
+
+        if (_currentSong.value?.id == targetSong.id) {
+            if (!_isPlaying.value) {
+                player.play()
+            }
+            return
+        }
+
+        _currentSong.value = targetSong
+        _lastPlayedSong.value = targetSong
+        _currentPosition.longValue = 0L
+        fetchRecommendedSongs(targetSong)
+
         viewModelScope.launch {
             try {
                 _isProcessingCache.value = true
-                val safeIndex = startIndex.coerceIn(0, songs.size - 1)
-                val targetSong = songs[safeIndex]
-
+                
                 val playableUri = if (targetSong.albumId == -1L && targetSong.data.contains("youtube")) {
                     val videoId = if (targetSong.data.contains("v=")) {
                         targetSong.data.substringAfter("v=").substringBefore("&")
@@ -692,7 +880,10 @@ class MusicViewModel(
                     }
                     
                     val streamUrl = youtubeRepository.getDirectAudioUrl(videoId)
-                    if (streamUrl != null) Uri.parse(streamUrl) else targetSong.uri
+                    if (streamUrl != null) {
+                        streamUrlCache[videoId] = Pair(streamUrl, System.currentTimeMillis())
+                        streamUrl.toUri()
+                    } else targetSong.uri
                 } else {
                     targetSong.uri
                 }
@@ -747,19 +938,25 @@ class MusicViewModel(
                     song.id.toString()
                 }
 
-                val streamUrl = youtubeRepository.getDirectAudioUrl(videoId)
+                val streamUrl = withContext(Dispatchers.IO) {
+                    youtubeRepository.getDirectAudioUrl(videoId)
+                }
+                
                 if (streamUrl != null) {
-                    val resolvedUri = Uri.parse(streamUrl)
-                    val metadataBuilder = MediaMetadata.Builder()
-                        .setTitle(song.title)
-                        .setArtist(song.artist)
-                    song.albumArtUri?.let { metadataBuilder.setArtworkUri(it) }
+                    val resolvedUri = streamUrl.toUri()
+                    
+                    val newItem = withContext(Dispatchers.Default) {
+                        val metadataBuilder = MediaMetadata.Builder()
+                            .setTitle(song.title)
+                            .setArtist(song.artist)
+                        song.albumArtUri?.let { metadataBuilder.setArtworkUri(it) }
 
-                    val newItem = MediaItem.Builder()
-                        .setMediaId(song.id.toString())
-                        .setUri(resolvedUri)
-                        .setMediaMetadata(metadataBuilder.build())
-                        .build()
+                        MediaItem.Builder()
+                            .setMediaId(song.id.toString())
+                            .setUri(resolvedUri)
+                            .setMediaMetadata(metadataBuilder.build())
+                            .build()
+                    }
 
                     player.replaceMediaItem(index, newItem)
                     player.prepare()
@@ -778,7 +975,7 @@ class MusicViewModel(
     private fun addToRecentlyPlayed(song: Song) {
         if (song.id == -1L) return
         
-        settingsRepository.addRecentlyPlayedId(song.id)
+        settingsRepository.addRecentlyPlayed(song)
         val currentRecent = _recentlyPlayedSongs.value.toMutableList()
         currentRecent.removeAll { it.id == song.id }
         currentRecent.add(0, song)
@@ -828,7 +1025,7 @@ class MusicViewModel(
     fun deleteDownloadedSong(song: Song) {
         viewModelScope.launch {
             val fileName = song.title.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-            val appDir = File(getApplication().getExternalFilesDir(null), "mp3Play")
+            val appDir = File(getAppContext().getExternalFilesDir(null), "mp3Play")
             val file = File(appDir, "$fileName.mp3")
             
             if (file.exists()) {
@@ -839,14 +1036,8 @@ class MusicViewModel(
         }
     }
 
-    fun downloadNextInQueue(songs: List<Song>) {
-        val nextToDownload = songs.find { !isSongDownloaded(it) && !activeDownloads.contains(it.id.toString()) }
-        nextToDownload?.let { downloadSong(it) }
-    }
-
     fun toggleFavorite(song: Song) {
-        settingsRepository.toggleFavorite(song.id)
-        _favoritesLastUpdated.value = settingsRepository.getFavoritesLastUpdated()
+        settingsRepository.toggleFavorite(song)
         
         val updateList = { list: List<Song> ->
             list.map { if (it.id == song.id) it.copy(isFavorite = !it.isFavorite) else it }
@@ -861,6 +1052,8 @@ class MusicViewModel(
         _chillHits.value = updateList(_chillHits.value)
         _recentlyPlayedSongs.value = updateList(_recentlyPlayedSongs.value)
         _powerMixSongs.value = updateList(_powerMixSongs.value)
+        _deepFocusSongs.value = updateList(_deepFocusSongs.value)
+        _recommendedSongs.value = updateList(_recommendedSongs.value)
         _youtubeSearchResults.value = updateList(_youtubeSearchResults.value)
 
         if (_currentSong.value?.id == song.id) {
@@ -910,19 +1103,19 @@ class MusicViewModel(
     }
 
     fun updateBassBoost(value: Float) {
-        _bassBoost.value = value
+        _bassBoost.floatValue = value
         settingsRepository.setBassBoost(value)
         sendEqCommand("SET_BASS_BOOST", Bundle().apply { putFloat("strength", value) })
     }
 
     fun updateVirtualizer(value: Float) {
-        _virtualizer.value = value
+        _virtualizer.floatValue = value
         settingsRepository.setVirtualizer(value)
         sendEqCommand("SET_VIRTUALIZER", Bundle().apply { putFloat("strength", value) })
     }
 
     fun updateReverb(value: Float) {
-        _reverb.value = value
+        _reverb.floatValue = value
         settingsRepository.setReverb(value)
         sendEqCommand("SET_REVERB", Bundle().apply { putFloat("strength", value) })
     }
@@ -941,93 +1134,11 @@ class MusicViewModel(
         settingsRepository.setMusicFolderMode(mode)
     }
 
-    fun fetchLyrics(song: Song) {
-        viewModelScope.launch {
-            _lyrics.value = "Searching lyrics..."
-            val custom = settingsRepository.getCustomLyrics(song.id)
-            if (custom != null) {
-                _lyrics.value = custom
-                return@launch
-            }
-            
-            val (cleanTitle, cleanArtist) = getNormalizedMetadata(song)
-            val lyrics = fetchLyricsByScraping(cleanTitle, cleanArtist)
-            _lyrics.value = lyrics ?: "Lyrics not found"
-        }
-    }
-
-    fun saveCustomLyrics(song: Song, lyrics: String) {
-        viewModelScope.launch {
-            settingsRepository.setCustomLyrics(song.id, lyrics)
-            _lyrics.value = lyrics
-        }
-    }
-
-    private fun getNormalizedMetadata(song: Song): Pair<String, String> {
-        var title = song.title.lowercase()
-        var artist = song.artist.lowercase()
-
-        val removals = listOf(
-            "(official video)", "[official video]", "(official audio)", "[official audio]",
-            "(lyrics)", "[lyrics]", "(lyric video)", "(audio)", "feat.", "ft.", "&", ","
-        )
-        removals.forEach { title = title.replace(it, "") }
-
-        title = title.substringBefore(" - ")
-
-        if (song.title.contains(" - ")) {
-            val parts = song.title.split(" - ")
-            if (parts.size >= 2) {
-                artist = parts[0].trim().lowercase()
-                title = parts[1].trim().lowercase()
-            }
-        }
-
-        return title.trim() to artist.trim()
-    }
-
-    private suspend fun fetchLyricsByScraping(title: String, artist: String): String? = withContext(Dispatchers.IO) {
-        try {
-            val query = "$title $artist lyrics"
-            val searchUrl = "https://www.google.com/search?q=${java.net.URLEncoder.encode(query, "UTF-8")}"
-            
-            val doc = Jsoup.connect(searchUrl)
-                .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-                .get()
-
-            // Try to find Google's lyrics card
-            val lyricsDiv = doc.select("div.hwc.PZPZWS").firstOrNull() ?: doc.select("div[data-lyricid]").firstOrNull()
-            if (lyricsDiv != null) {
-                return@withContext lyricsDiv.text().replace("Lyrics ", "").replace(Regex("([a-z])([A-Z])"), "$1\n$2")
-            }
-
-            // Try AZLyrics as fallback
-            val azUrl = "https://www.azlyrics.com/lyrics/${artist.replace(" ", "")}/${title.replace(" ", "")}.html"
-            val azDoc = Jsoup.connect(azUrl).get()
-            val azLyrics = azDoc.select("div:not([class]):not([id])").firstOrNull { it.text().length > 100 }
-            if (azLyrics != null) return@withContext azLyrics.text()
-
-            null
-        } catch (e: Exception) {
-            Log.e("MusicViewModel", "Scraping failed: ${e.message}")
-            null
-        }
-    }
-
-    private suspend fun tryFetchFromUrl(url: String, selector: String): String? = withContext(Dispatchers.IO) {
-        try {
-            val doc = Jsoup.connect(url).get()
-            val element = doc.select(selector).firstOrNull()
-            element?.text()
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     override fun onCleared() {
         super.onCleared()
         networkSpeedJob?.cancel()
         sleepTimerJob?.cancel()
+        recommendationJob?.cancel()
         controller?.release()
         controller = null
         controllerFuture?.let { MediaController.releaseFuture(it) }
@@ -1044,20 +1155,65 @@ class MusicViewModel(
     }
 
     fun playNext(song: Song) {
-        controller?.let { player ->
+        viewModelScope.launch {
+            val player = controller ?: return@launch
+
+            if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) {
+                playSong(song)
+                return@launch
+            }
+
+            _eventMessage.emit("Adding ${song.title} to play next...")
+            
+            val playableUri = if (song.albumId == -1L && (song.data.contains("youtube") || song.uri.toString().contains("googlevideo.com"))) {
+                val videoId = if (song.data.contains("v=")) {
+                    song.data.substringAfter("v=").substringBefore("&")
+                } else if (song.data.contains("youtu.be/")) {
+                    song.data.substringAfterLast("/")
+                } else {
+                    song.id.toString()
+                }
+                
+                val streamUrl = withContext(Dispatchers.IO) {
+                    youtubeRepository.getDirectAudioUrl(videoId)
+                }
+                streamUrl?.toUri() ?: song.uri
+            } else {
+                song.uri
+            }
+
             val metadata = MediaMetadata.Builder()
                 .setTitle(song.title)
                 .setArtist(song.artist)
                 .setArtworkUri(song.albumArtUri)
                 .build()
+            
             val mediaItem = MediaItem.Builder()
                 .setMediaId(song.id.toString())
-                .setUri(song.uri)
+                .setUri(playableUri)
                 .setMediaMetadata(metadata)
                 .build()
-            player.addMediaItem(player.currentMediaItemIndex + 1, mediaItem)
-            viewModelScope.launch { _eventMessage.emit("Added to play next: ${song.title}") }
+            
+            val nextIndex = player.currentMediaItemIndex + 1
+            if (nextIndex <= player.mediaItemCount) {
+                player.addMediaItem(nextIndex, mediaItem)
+            } else {
+                player.addMediaItem(mediaItem)
+            }
+            val currentQueue = _recommendedSongs.value.toMutableList()
+            currentQueue.removeAll { it.id == song.id }
+            currentQueue.add(0, song)
+            val updatedQueue = currentQueue.take(50)
+            _recommendedSongs.value = updatedQueue
+            settingsRepository.saveQueueSongs(updatedQueue)
+
+            _eventMessage.emit("Added to play next: ${song.title}")
         }
+    }
+
+    fun playAll(songs: List<Song>, shuffle: Boolean = false) {
+        if (songs.isEmpty()) return
+        playSearchList(songs, 0, shuffle)
     }
 
     fun downloadSong(song: Song) {
@@ -1069,38 +1225,45 @@ class MusicViewModel(
             song.id.toString()
         }
 
-        if (_downloadingSongs.containsKey(song.id)) return
+        if (downloadingSongs.containsKey(song.id)) return
 
-        _downloadingSongs[song.id] = true
-        _downloadProgress[song.id] = 0f
+        downloadingSongs[song.id] = true
+        downloadProgress[song.id] = 0f
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             try {
                 val fileName = song.title.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                val appDir = File(getApplication().getExternalFilesDir(null), "mp3Play")
+                val appDir = File(getAppContext().getExternalFilesDir(null), "mp3Play")
                 if (!appDir.exists()) appDir.mkdirs()
                 val destFile = File(appDir, "$fileName.mp3")
 
-                _eventMessage.emit("Starting download: ${song.title}")
+                withContext(Dispatchers.Main) {
+                    _eventMessage.emit("Starting download: ${song.title}")
+                }
 
-                val success = youtubeRepository.getAudioFile(getApplication(), videoId)
+                val success = youtubeRepository.getAudioFile(getAppContext(), videoId)
                 if (success != null) {
                     success.copyTo(destFile, overwrite = true)
-                    
-                    // Add to public music folder too
+
                     saveToPublicMusic(destFile, fileName)
                     
-                    _eventMessage.emit("Download complete: ${song.title}")
-                    loadSongs()
+                    withContext(Dispatchers.Main) {
+                        _eventMessage.emit("Download complete: ${song.title}")
+                        loadSongs()
+                    }
                 } else {
-                    _eventMessage.emit("Download failed: ${song.title}")
+                    withContext(Dispatchers.Main) {
+                        _eventMessage.emit("Download failed: ${song.title}")
+                    }
                 }
             } catch (e: Exception) {
                 Log.e("MusicViewModel", "Download error: ${e.message}")
-                _eventMessage.emit("Download error: ${song.title}")
+                withContext(Dispatchers.Main) {
+                    _eventMessage.emit("Download error: ${song.title}")
+                }
             } finally {
-                _downloadingSongs.remove(song.id)
-                _downloadProgress.remove(song.id)
+                downloadingSongs.remove(song.id)
+                downloadProgress.remove(song.id)
             }
         }
     }

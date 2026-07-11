@@ -2,7 +2,7 @@ package com.chesko.mp3play.repository
 
 import android.content.ContentUris
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.MediaStore
 import com.chesko.mp3play.model.Song
 import kotlinx.coroutines.flow.Flow
@@ -87,11 +87,11 @@ class SongRepository(private val context: Context, private val settingsRepositor
                 
                 val albumArtUri = if (albumId > 0) {
                     ContentUris.withAppendedId(
-                        Uri.parse("content://media/external/audio/albumart"),
+                        "content://media/external/audio/albumart".toUri(),
                         albumId
                     )
                 } else {
-                    uri // Use song URI as fallback for artwork extraction
+                    uri
                 }
 
                 songList.add(Song(id, title, artist, album, data, duration, albumId, uri, albumArtUri))

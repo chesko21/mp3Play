@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,8 +34,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.chesko.mp3play.model.Song
 import kotlinx.coroutines.delay
-import kotlin.math.*
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 data class ProfileParticle(
     val x: Float,
@@ -50,16 +49,15 @@ data class ProfileParticle(
 
 @Composable
 fun ProfileScreen(
-    allSongs: List<Song>,
+    localSongsCount: Int,
+    favoriteSongs: List<Song>,
     userName: String,
     userEmail: String,
     profileImageUri: String?,
     onSongClick: (Song) -> Unit,
-    onEditField: (String) -> Unit
+    onEditField: (String) -> Unit,
+    onNavigateToLibrary: (String) -> Unit
 ) {
-    val favoriteSongs = remember(allSongs) { allSongs.filter { it.isFavorite } }
-    val artistsCount = remember(allSongs) { allSongs.map { it.artist }.distinct().size }
-
     var isVisible by remember { mutableStateOf(false) }
     val avatarScale = 1f
 
@@ -105,7 +103,7 @@ fun ProfileScreen(
                     rotation = particle.rotation + particle.rotationSpeed
                 )
             }
-            delay(16)
+            delay(16.milliseconds)
         }
     }
 
@@ -329,11 +327,11 @@ fun ProfileScreen(
                                 .padding(vertical = 24.dp),
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            ProfileStatItem("${favoriteSongs.size}", "Disukai", Icons.Default.Favorite, Color(0xFFFF4081))
+                            Box(modifier = Modifier.clickable { onNavigateToLibrary("Favorites") }) {
+                                ProfileStatItem("${favoriteSongs.size}", "Disukai", Icons.Default.Favorite, Color(0xFFFF4081))
+                            }
                             Box(modifier = Modifier.height(40.dp).width(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
-                            ProfileStatItem("$artistsCount", "Artis", Icons.Default.Person, Color(0xFF4CAF50))
-                            Box(modifier = Modifier.height(40.dp).width(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)))
-                            ProfileStatItem("${allSongs.size}", "Lagu", Icons.Default.MusicNote, Color(0xFFFF9800))
+                            ProfileStatItem("$localSongsCount", "Lagu", Icons.Default.MusicNote, Color(0xFFFF9800))
                         }
                     }
 
@@ -355,7 +353,7 @@ fun ProfileScreen(
                             style = MaterialTheme.typography.labelLarge,
                             color = primaryColor,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { /* Navigate to favorites */ }
+                            modifier = Modifier.clickable { onNavigateToLibrary("Favorites") }
                         )
                     }
                     
@@ -457,7 +455,7 @@ fun ProfileAnimatedSongItem(
 ) {
     var isItemVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(index * 60L)
+        delay((index * 60L).milliseconds)
         isItemVisible = true
     }
 
